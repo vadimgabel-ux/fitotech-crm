@@ -28,14 +28,28 @@ const CONTACT_ROLE_LABEL: Record<string, string> = {
   chef: 'Chef',
   restaurant: 'Restaurant',
   distributor: 'Distributor',
+  // The two the card scanner can set that the hub's own form never offered: a
+  // supplier of what we grow with, and a supplier of what we build modules
+  // from. They are listed here and in CONTACT_ROLES so that opening a scanned
+  // contact in the edit form does not silently clear its role.
+  seeds: 'Seeds and inputs',
+  parts: 'Parts and components',
   other: 'Other',
 };
 
 export const contactRoleLabel = (role: string | null | undefined) =>
   (role && CONTACT_ROLE_LABEL[role]) || role || null;
 
-/** The roles the hub used, offered in the contact form. */
-export const CONTACT_ROLES = ['chef', 'restaurant', 'distributor', 'grower', 'other'] as const;
+/** The roles offered in the contact form — the hub's, plus the scanner's two. */
+export const CONTACT_ROLES = [
+  'chef',
+  'restaurant',
+  'distributor',
+  'grower',
+  'seeds',
+  'parts',
+  'other',
+] as const;
 
 // ── Consent ──────────────────────────────────────────────────────────
 //
