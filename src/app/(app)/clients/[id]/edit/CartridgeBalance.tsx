@@ -75,8 +75,16 @@ export async function CartridgeBalance({ clientId }: { clientId: string }) {
             </div>
           </div>
         )}
-        <div className="mt-3 text-xs">
-          <Link href="/admin/cartridges" className="text-brand-700 hover:underline">→ Cartridge admin</Link>
+        {/* A 106×15 px text link was the one target on this page a finger
+            could not reliably hit (ui-guidelines §4: 44 px is the floor, and
+            a text-only action is not a target). Same link, given a box. */}
+        <div className="mt-3">
+          <Link
+            href="/admin/cartridges"
+            className="inline-flex min-h-11 items-center rounded-full px-3 -mx-3 text-sm font-medium text-brand-700 active:bg-brand-50/60 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+          >
+            Cartridge admin
+          </Link>
         </div>
       </CardBody>
     </Card>

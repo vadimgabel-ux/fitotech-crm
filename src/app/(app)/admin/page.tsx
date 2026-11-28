@@ -41,6 +41,11 @@ export default async function AdminPage() {
     },
     { href: '/admin/cartridges', title: 'Cartridges', desc: `${cartridgeStock} in stock · ${cartridgeInUse} in use` },
     {
+      href: '/admin/equipment',
+      title: 'Equipment link',
+      desc: 'Which CRM client each equipment-server client is',
+    },
+    {
       href: '/admin/experiments',
       title: 'Experiment journal',
       desc: `${cartridgeCompleted} completed cycles`,
