@@ -69,7 +69,7 @@ export function DocumentForm({ initial }: { initial?: DocumentInitial }) {
         <p id="kind-help" className="mt-1 text-xs text-neutral-500 max-w-prose">
           {kind === 'link'
             ? 'A link opens straight away.'
-            : 'There is no upload here yet. A file row records what the file is and where it is stored, so it can be found by hand until storage is set up on the server.'}
+            : 'A file row points at a file in the server\u2019s upload directory. There is no upload box here yet \u2014 the file is put in that directory and named below.'}
         </p>
       </div>
 
@@ -112,8 +112,8 @@ export function DocumentForm({ initial }: { initial?: DocumentInitial }) {
               placeholder="doc_2cbb2bf4368bc2740512.pdf"
             />
             <p id="stored-help" className="mt-1 text-xs text-neutral-500 max-w-prose">
-              The name on disk in the upload directory. This is what somebody will look for when
-              the files are moved over.
+              The name on disk in the upload directory. This is the name the CRM opens when
+              somebody taps Open, so it has to match the file exactly.
             </p>
           </div>
           <div className="grid sm:grid-cols-2 gap-4">

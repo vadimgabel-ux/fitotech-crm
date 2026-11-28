@@ -5,7 +5,6 @@ import { Card } from '@/components/ui/Card';
 import { cn } from '@/lib/cn';
 import { mondayOf } from '@/lib/date';
 import { bucketOfTouch, channelMeta, dayKey } from '@/lib/marketing';
-import { MarketingNav } from '../MarketingNav';
 import { MARKETING_TASK_WHERE } from '@/lib/task-scope';
 
 export const dynamic = 'force-dynamic';
@@ -110,7 +109,6 @@ export default async function CalendarPage({
   return (
     <div>
       <PageHeader title="Calendar" subtitle="Scheduled outreach and tasks, by day." />
-      <MarketingNav />
 
       <div className="flex items-center justify-between gap-2 mb-3">
         <h2 className="font-display text-lg font-bold text-gray-900">{monthLabel}</h2>

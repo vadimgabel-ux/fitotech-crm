@@ -1,13 +1,29 @@
 import type { NextAuthConfig } from 'next-auth';
 
+// Every signed-in surface. The middleware turns an unauthenticated hit into a
+// trip to /login before the page runs, so a cold tap on a bookmark never
+// renders a half-page. Kept in step with src/lib/nav.ts by hand — these are
+// path prefixes, nav.ts is a structure, and neither is derivable from the
+// other.
 const PROTECTED_PREFIXES = [
+  '/today',
+  '/dashboard',
+  '/tasks',
+  '/contacts',
+  '/scan',
+  '/leads',
+  '/clients',
+  '/orders',
+  '/invoices',
   '/harvest',
   '/measurements',
-  '/clients',
-  '/invoices',
+  '/cartridges',
+  '/marketing',
+  '/documents',
+  '/more',
   '/admin',
-  '/dashboard',
   '/account',
+  '/print-helper',
 ];
 
 // Edge-safe config (no Prisma, no bcrypt) — used by middleware.
@@ -31,7 +47,7 @@ export default {
       }
 
       if (path === '/login') {
-        if (isLoggedIn) return Response.redirect(new URL('/dashboard', nextUrl));
+        if (isLoggedIn) return Response.redirect(new URL('/today', nextUrl));
         return true;
       }
       if (isProtected) return isLoggedIn;

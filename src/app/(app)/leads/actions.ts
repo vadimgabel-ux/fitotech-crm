@@ -83,7 +83,7 @@ export async function sendTouch(formData: FormData) {
   await closeLinkedTasks(touch.leadId, touch.kind, touch.channel);
 
   revalidatePath('/leads');
-  revalidatePath('/dashboard');
+  revalidatePath('/today');
   revalidatePath('/marketing/today');
   revalidatePath('/marketing/calendar');
   revalidatePath(`/leads/${touch.leadId}`);
@@ -137,7 +137,7 @@ export async function markTouchSent(formData: FormData) {
   revalidatePath('/leads/linkedin');
   revalidatePath('/leads/instagram');
   revalidatePath('/leads/whatsapp');
-  revalidatePath('/dashboard');
+  revalidatePath('/today');
   revalidatePath('/marketing/today');
   revalidatePath('/marketing/calendar');
   revalidatePath(`/leads/${touch.leadId}`);
@@ -166,7 +166,7 @@ export async function setLinkedinAccepted(formData: FormData) {
   });
   revalidatePath('/leads');
   revalidatePath('/leads/linkedin');
-  revalidatePath('/dashboard');
+  revalidatePath('/today');
   revalidatePath('/marketing/today');
   revalidatePath('/marketing/calendar');
   revalidatePath(`/leads/${id}`);
@@ -229,7 +229,7 @@ export async function skipTouch(formData: FormData) {
   revalidatePath('/leads/linkedin');
   revalidatePath('/leads/instagram');
   revalidatePath('/leads/whatsapp');
-  revalidatePath('/dashboard');
+  revalidatePath('/today');
   revalidatePath('/marketing/today');
   revalidatePath('/marketing/calendar');
   if (t) revalidatePath(`/leads/${t.leadId}`);
@@ -268,7 +268,7 @@ export async function convertLeadToClient(formData: FormData) {
 
 // Refresh every surface that shows the marketing agenda / calendar.
 function revalidateMarketing() {
-  revalidatePath('/dashboard');
+  revalidatePath('/today');
   revalidatePath('/marketing/today');
   revalidatePath('/marketing/calendar');
   revalidatePath('/leads');

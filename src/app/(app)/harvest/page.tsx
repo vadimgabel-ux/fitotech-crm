@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { Button } from '@/components/ui/Button';
 import { Card, CardBody } from '@/components/ui/Card';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { MobilePrimaryAction } from '@/components/MobilePrimaryAction';
 import { gramsToKg } from '@/lib/money';
 import { fmtDate } from '@/lib/date';
 import { Input } from '@/components/ui/Input';
@@ -78,7 +79,7 @@ export default async function HarvestPage({
                 Stats
               </Button>
             </Link>
-            <Link href="/harvest/new">
+            <Link href="/harvest/new" className="hidden md:inline-flex">
               <Button size="md">+ New</Button>
             </Link>
           </>
@@ -231,6 +232,7 @@ export default async function HarvestPage({
           </ul>
         </Card>
       )}
+      <MobilePrimaryAction href="/harvest/new" label="Record a harvest" />
     </div>
   );
 }

@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { MobilePrimaryAction } from '@/components/MobilePrimaryAction';
 import { fmtDate, fmtTimeLux } from '@/lib/date';
 
 export const dynamic = 'force-dynamic';
@@ -23,7 +24,7 @@ export default async function MeasurementsPage() {
         title="Measurements"
         subtitle={`${records.length} recent reading${records.length === 1 ? '' : 's'}`}
         actions={
-          <Link href="/measurements/new">
+          <Link href="/measurements/new" className="hidden md:inline-flex">
             <Button size="md">Record a measurement</Button>
           </Link>
         }
@@ -111,6 +112,7 @@ export default async function MeasurementsPage() {
           </ul>
         </Card>
       )}
+      <MobilePrimaryAction href="/measurements/new" label="Record a reading" />
     </div>
   );
 }

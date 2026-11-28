@@ -5,6 +5,7 @@ import { requireUser } from '@/lib/session';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { MobilePrimaryAction } from '@/components/MobilePrimaryAction';
 import { centsToEur } from '@/lib/money';
 import { fmtDate } from '@/lib/date';
 import { StatusBadge } from './StatusBadge';
@@ -64,7 +65,7 @@ export default async function InvoicesPage({
                 </Button>
               </a>
             )}
-            <Link href="/invoices/new">
+            <Link href="/invoices/new" className="hidden md:inline-flex">
               <Button size="md">+ New</Button>
             </Link>
           </>
@@ -132,6 +133,7 @@ export default async function InvoicesPage({
           </ul>
         </Card>
       )}
+      <MobilePrimaryAction href="/invoices/new" label="New invoice" />
     </div>
   );
 }

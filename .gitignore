@@ -14,3 +14,7 @@ coverage
 prisma/*.db
 prisma/*.db-journal
 prisma/.hub-import/
+
+# Local file storage for development (UPLOAD_DIR). The server keeps the real
+# ones in a Docker volume at /var/lib/fitotech-crm/uploads.
+var/

@@ -7,7 +7,13 @@ services:
         condition: service_healthy
     env_file:
       - .env
+    volumes:
+      # Files that came over from the hub (document and task attachments) and
+      # anything uploaded later. A named volume, so a container rebuild never
+      # takes the files with it.
+      - uploads:/var/lib/fitotech-crm/uploads
     environment:
+      UPLOAD_DIR: /var/lib/fitotech-crm/uploads
       DATABASE_URL: postgresql://crm:${DB_PASSWORD}@db:5432/fitotech_crm?schema=public
       # Node дефолт --max-old-space-size ~500 MB — react-pdf на страницах
       # 24×80 mm с большим числом Svg-Rect'ов упирался в потолок и падал в
@@ -58,6 +64,7 @@ services:
 
 volumes:
   db-data:
+  uploads:
 
 networks:
   fitotech-net:

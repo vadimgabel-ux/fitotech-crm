@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { Card, CardBody } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { MobilePrimaryAction } from '@/components/MobilePrimaryAction';
 import { ConfirmSubmitButton } from '@/components/ui/ConfirmDialog';
 import { cn } from '@/lib/cn';
 import { fmtDateLux, fmtDateTimeLux } from '@/lib/date';
@@ -65,7 +66,7 @@ export default async function ContactDetailPage({ params }: { params: Promise<{ 
   const openTasks = contact.tasks.filter((t) => !t.task.done);
 
   return (
-    <div className="max-w-3xl mx-auto pb-24 md:pb-0">
+    <div className="max-w-3xl mx-auto">
       <Link
         href="/contacts"
         className="inline-flex items-center min-h-11 -ml-1 px-1 text-sm text-neutral-500 hover:text-brand-700 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
@@ -268,13 +269,7 @@ export default async function ContactDetailPage({ params }: { params: Promise<{ 
         </CardBody>
       </Card>
 
-      <div className="md:hidden fixed inset-x-0 bottom-0 z-30 border-t border-neutral-200 bg-white/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-        <Link href={`/contacts/${contact.id}/edit`} className="block">
-          <Button size="lg" className="w-full">
-            Edit contact
-          </Button>
-        </Link>
-      </div>
+      <MobilePrimaryAction href={`/contacts/${contact.id}/edit`} label="Edit contact" />
     </div>
   );
 }

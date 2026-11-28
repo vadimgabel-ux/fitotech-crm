@@ -1,5 +1,5 @@
 import { RouteSkeleton } from '@/components/RouteSkeleton';
 
 export default function MarketingTodayLoading() {
-  return <RouteSkeleton title="Today" />;
+  return <RouteSkeleton title="Agenda" />;
 }

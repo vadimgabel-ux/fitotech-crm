@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { MobilePrimaryAction } from '@/components/MobilePrimaryAction';
 import { OFFICE_TASK_WHERE } from '@/lib/task-scope';
 import { TaskRow, isOverdue, type TaskRowData } from './TaskRow';
 
@@ -105,7 +106,7 @@ export default async function TasksPage() {
   return (
     // Room for the sticky action bar on a phone, so the last row is never
     // sitting underneath it.
-    <div className="pb-24 md:pb-0">
+    <div>
       <PageHeader
         title="Tasks"
         subtitle={subtitle}
@@ -195,14 +196,8 @@ export default async function TasksPage() {
         </details>
       )}
 
-      {/* Mobile: the one primary action, in the thumb zone (§4). */}
-      <div className="md:hidden fixed inset-x-0 bottom-0 z-30 border-t border-neutral-200 bg-white/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-        <Link href="/tasks/new" className="block">
-          <Button size="lg" className="w-full">
-            New task
-          </Button>
-        </Link>
-      </div>
+      {/* Mobile: the one primary action, in the thumb zone, above the tab bar (§4). */}
+      <MobilePrimaryAction href="/tasks/new" label="New task" />
     </div>
   );
 }

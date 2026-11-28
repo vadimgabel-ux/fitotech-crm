@@ -9,7 +9,6 @@ import {
   channelMeta, type DateBucket, type OutreachBucket,
 } from '@/lib/marketing';
 import { MARKETING_TASK_WHERE } from '@/lib/task-scope';
-import { MarketingNav } from '../MarketingNav';
 import { AddTaskForm } from '../AddTaskForm';
 import { TouchRow, TaskRow } from '../AgendaRow';
 import type { RowAction } from '../ActionModal';
@@ -166,11 +165,12 @@ export default async function TodayPage({
 
   return (
     <div>
+      {/* "Agenda", not "Today": Today is now the home screen, and two screens
+          with the same name is the muddle this restructure exists to end. */}
       <PageHeader
-        title="Today"
-        subtitle="Your outreach & tasks across every channel — what to send, write and do."
+        title="Agenda"
+        subtitle="Outreach and tasks across every channel — what to send, write and do."
       />
-      <MarketingNav />
 
       <Card className="p-4 mb-5">
         <AddTaskForm />

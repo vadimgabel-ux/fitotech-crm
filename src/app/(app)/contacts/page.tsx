@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { MobilePrimaryAction } from '@/components/MobilePrimaryAction';
 import { fmtDateShortLux } from '@/lib/date';
 import { contactRoleLabel, contactSourceShort } from '@/lib/office';
 import { ConsentBadge } from './ConsentNote';
@@ -61,7 +62,7 @@ export default async function ContactsPage({
       : `${total} ${total === 1 ? 'person' : 'people'}`;
 
   return (
-    <div className="pb-24 md:pb-0">
+    <div>
       <PageHeader
         title="Contacts"
         subtitle={subtitle}
@@ -227,13 +228,7 @@ export default async function ContactsPage({
         </Card>
       )}
 
-      <div className="md:hidden fixed inset-x-0 bottom-0 z-30 border-t border-neutral-200 bg-white/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-        <Link href="/contacts/new" className="block">
-          <Button size="lg" className="w-full">
-            New contact
-          </Button>
-        </Link>
-      </div>
+      <MobilePrimaryAction href="/contacts/new" label="New contact" />
     </div>
   );
 }

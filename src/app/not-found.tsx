@@ -14,11 +14,11 @@ export default function NotFound() {
           since been deleted.
         </p>
         <div className="mt-6 flex flex-wrap gap-2 justify-center">
-          <Link href="/dashboard">
-            <Button>Go to the dashboard</Button>
+          <Link href="/today">
+            <Button>Go to Today</Button>
           </Link>
-          <Link href="/cartridges">
-            <Button variant="secondary">Cartridges</Button>
+          <Link href="/harvest">
+            <Button variant="secondary">Harvest</Button>
           </Link>
         </div>
       </Card>

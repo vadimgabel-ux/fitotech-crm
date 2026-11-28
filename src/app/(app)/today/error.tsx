@@ -2,18 +2,12 @@
 
 import { RouteError } from '@/components/RouteError';
 
-export default function DashboardErrorPage({
+export default function TodayErrorPage({
   error,
   reset,
 }: {
   error: Error & { digest?: string };
   reset: () => void;
 }) {
-  return (
-    <RouteError
-      error={error}
-      reset={reset}
-      what="the dashboard"
-    />
-  );
+  return <RouteError error={error} reset={reset} what="today's list" />;
 }

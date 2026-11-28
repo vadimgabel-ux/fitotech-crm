@@ -188,3 +188,20 @@ export function fmtDueDayLux(d: Date, now: Date = new Date()): string {
   if (day === yesterday) return 'Yesterday';
   return fmtDateShortLux(d);
 }
+
+// The instant at which the current Luxembourg calendar day began — what
+// "today" means for anything the office compares against a wall clock.
+export function luxDayStart(now: Date = new Date()): Date {
+  return luxWallClockToInstant(luxDateInputValue(now)) ?? now;
+}
+
+// "Friday 28 November" — the date as a person says it out loud. Used as the
+// one line of context under "Today"; no year, because nobody opening the app
+// in the morning is unsure which year it is.
+export const fmtWeekdayLux = (d: Date = new Date()) =>
+  new Intl.DateTimeFormat('en-GB', {
+    timeZone: LUX_TZ,
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  }).format(d);

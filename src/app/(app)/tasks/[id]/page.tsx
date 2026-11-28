@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { Card, CardBody } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { MobilePrimaryAction } from '@/components/MobilePrimaryAction';
 import { ConfirmSubmitButton } from '@/components/ui/ConfirmDialog';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { Label } from '@/components/ui/Label';
@@ -11,6 +12,7 @@ import { Textarea } from '@/components/ui/Textarea';
 import { cn } from '@/lib/cn';
 import { fmtDateLux, fmtDateTimeLux } from '@/lib/date';
 import { fmtFileSize } from '@/lib/bytes';
+import { storedFileStates } from '@/lib/uploads';
 import { readConsent, CONSENT_META, taskSourceLabel, taskPriorityLabel } from '@/lib/office';
 import { OFFICE_TASK_WHERE } from '@/lib/task-scope';
 import {
@@ -83,6 +85,10 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
 
   // Candidates for the "link a contact" picker: everybody not already on this
   // task. Capped, with the cap stated where it is offered.
+  const attachmentStates = await storedFileStates(task.attachments.map((a) => a.stored));
+  const attachmentState = (stored: string | null) =>
+    stored ? attachmentStates.get(stored) ?? 'missing' : 'unstorable';
+
   const linkableContacts = await prisma.contact.findMany({
     where: { tasks: { none: { taskId: task.id } } },
     orderBy: [{ name: 'asc' }],
@@ -91,7 +97,7 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
   });
 
   return (
-    <div className="max-w-3xl mx-auto pb-24 md:pb-0">
+    <div className="max-w-3xl mx-auto">
       <Link
         href={task.parent ? `/tasks/${task.parent.id}` : '/tasks'}
         className="inline-flex items-center min-h-11 -ml-1 px-1 text-sm text-neutral-500 hover:text-brand-700 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
@@ -337,10 +343,32 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
                       .filter(Boolean)
                       .join(' · ')}
                   </div>
-                  <p className="mt-1 text-xs text-amber-800">
-                    Not downloadable yet — the file is still on the old hub, stored as{' '}
-                    <span className="font-medium break-all">{a.stored ?? 'an unknown name'}</span>.
-                  </p>
+                  {attachmentState(a.stored) === 'ok' ? (
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      <a
+                        href={`/tasks/${task.id}/attachments/${a.id}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex min-h-11 items-center rounded-full border border-neutral-200 px-4 text-sm font-semibold text-brand-700 active:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                      >
+                        Open
+                      </a>
+                      <a
+                        href={`/tasks/${task.id}/attachments/${a.id}?download=1`}
+                        className="inline-flex min-h-11 items-center rounded-full border border-neutral-200 px-4 text-sm font-medium text-neutral-700 active:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                      >
+                        Save
+                      </a>
+                    </div>
+                  ) : (
+                    <p className="mt-1 break-all text-xs text-amber-800">
+                      {attachmentState(a.stored) === 'unconfigured'
+                        ? 'File storage is not set up on this server yet.'
+                        : a.stored
+                          ? `Missing from the server — nothing called ${a.stored} is in the upload directory.`
+                          : 'No stored file name was ever recorded for this one.'}
+                    </p>
+                  )}
                 </li>
               ))}
             </ul>
@@ -425,13 +453,7 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
       </Card>
 
       {/* Mobile: Edit is the primary action on a detail screen. */}
-      <div className="md:hidden fixed inset-x-0 bottom-0 z-30 border-t border-neutral-200 bg-white/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-        <Link href={`/tasks/${task.id}/edit`} className="block">
-          <Button size="lg" className="w-full">
-            Edit task
-          </Button>
-        </Link>
-      </div>
+      <MobilePrimaryAction href={`/tasks/${task.id}/edit`} label="Edit task" />
     </div>
   );
 }

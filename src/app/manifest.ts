@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: 'Fitotech CRM',
     short_name: 'Fitotech',
     description: 'Internal management system for Fitotech',
-    start_url: '/dashboard',
+    start_url: '/today',
     display: 'standalone',
     background_color: '#ffffff',
     theme_color: '#3b82f6',

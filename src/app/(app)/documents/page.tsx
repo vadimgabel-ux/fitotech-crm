@@ -3,9 +3,11 @@ import { prisma } from '@/lib/prisma';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { MobilePrimaryAction } from '@/components/MobilePrimaryAction';
 import { fmtDateShortLux } from '@/lib/date';
 import { fmtFileSize } from '@/lib/bytes';
 import { documentKindLabel } from '@/lib/office';
+import { storedFileStates } from '@/lib/uploads';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,10 +30,18 @@ export default async function DocumentsPage() {
     },
   });
 
-  const pendingFiles = documents.filter((d) => d.kind !== 'link').length;
+  // Which of these are actually on disk. Seven rows, one stat each — cheap,
+  // and it is the difference between offering a download that works and
+  // offering one that 404s.
+  const fileStates = await storedFileStates(documents.map((d) => d.stored));
+  const stateOf = (stored: string | null) =>
+    stored ? fileStates.get(stored) ?? 'missing' : 'unstorable';
+  const missingFiles = documents.filter(
+    (d) => d.kind !== 'link' && stateOf(d.stored) !== 'ok',
+  ).length;
 
   return (
-    <div className="pb-24 md:pb-0">
+    <div>
       <PageHeader
         title="Documents"
         subtitle={`${documents.length} ${documents.length === 1 ? 'item' : 'items'}`}
@@ -42,15 +52,14 @@ export default async function DocumentsPage() {
         }
       />
 
-      {pendingFiles > 0 && (
+      {missingFiles > 0 && (
         <p
           role="status"
-          className="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 max-w-prose"
+          className="mb-5 max-w-prose rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
         >
-          <span className="font-semibold tabular-nums">{pendingFiles}</span> of these are files that
-          still live on the old hub. The CRM knows their name, type and size, but cannot hand them
-          to you until file storage is set up on the server — the stored name is shown so they can
-          be found by hand in the meantime.
+          <span className="font-semibold tabular-nums">{missingFiles}</span> of these{' '}
+          {missingFiles === 1 ? 'has' : 'have'} no file on the server. The CRM still knows the name,
+          type and size, and the stored name is shown so the file can be found by hand.
         </p>
       )}
 
@@ -120,12 +129,40 @@ export default async function DocumentsPage() {
                         >
                           Open ↗
                         </a>
+                      ) : stateOf(d.stored) === 'ok' ? (
+                        <>
+                          <a
+                            href={`/documents/${d.id}/file`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="rounded font-medium text-brand-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                          >
+                            Open ↗
+                          </a>
+                          <a
+                            href={`/documents/${d.id}/file?download=1`}
+                            className="ml-3 rounded text-brand-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                          >
+                            Download
+                          </a>
+                          <span className="block break-all text-xs text-neutral-500">
+                            {d.stored}
+                          </span>
+                        </>
                       ) : (
                         <>
-                          <span className="block break-all text-neutral-700">
-                            {d.stored ?? d.filename ?? 'No file name recorded'}
+                          <span className="block text-amber-800">
+                            {stateOf(d.stored) === 'unconfigured'
+                              ? 'File storage is not set up on this server'
+                              : d.stored
+                                ? 'Missing from the server'
+                                : 'No file name recorded'}
                           </span>
-                          <span className="block text-xs text-amber-800">Not downloadable yet</span>
+                          {d.stored && (
+                            <span className="block break-all text-xs text-neutral-500">
+                              {d.stored}
+                            </span>
+                          )}
                         </>
                       )}
                     </td>
@@ -172,10 +209,30 @@ export default async function DocumentsPage() {
                   >
                     Open the link ↗
                   </a>
+                ) : stateOf(d.stored) === 'ok' ? (
+                  <div className="mt-1 flex gap-2">
+                    <a
+                      href={`/documents/${d.id}/file`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-11 items-center rounded-full border border-neutral-200 px-4 text-sm font-semibold text-brand-700 active:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                    >
+                      Open
+                    </a>
+                    <a
+                      href={`/documents/${d.id}/file?download=1`}
+                      className="inline-flex min-h-11 items-center rounded-full border border-neutral-200 px-4 text-sm font-medium text-neutral-700 active:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                    >
+                      Save
+                    </a>
+                  </div>
                 ) : (
-                  <p className="mt-2 text-xs text-amber-800 break-all">
-                    Not downloadable yet — stored on the old hub as{' '}
-                    <span className="font-medium">{d.stored ?? 'an unknown name'}</span>.
+                  <p className="mt-2 break-all text-xs text-amber-800">
+                    {stateOf(d.stored) === 'unconfigured'
+                      ? 'File storage is not set up on this server yet.'
+                      : d.stored
+                        ? `Missing from the server — nothing called ${d.stored} is in the upload directory.`
+                        : 'No file name was ever recorded for this one.'}
                   </p>
                 )}
               </li>
@@ -184,13 +241,7 @@ export default async function DocumentsPage() {
         </Card>
       )}
 
-      <div className="md:hidden fixed inset-x-0 bottom-0 z-30 border-t border-neutral-200 bg-white/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-        <Link href="/documents/new" className="block">
-          <Button size="lg" className="w-full">
-            New document
-          </Button>
-        </Link>
-      </div>
+      <MobilePrimaryAction href="/documents/new" label="New document" />
     </div>
   );
 }

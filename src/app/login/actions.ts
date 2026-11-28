@@ -8,7 +8,7 @@ export async function signInAction(_prev: string | null, formData: FormData): Pr
     await signIn('credentials', {
       email: String(formData.get('email') ?? ''),
       password: String(formData.get('password') ?? ''),
-      redirectTo: '/dashboard',
+      redirectTo: '/today',
     });
     return null;
   } catch (err) {
