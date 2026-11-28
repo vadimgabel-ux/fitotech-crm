@@ -8,8 +8,22 @@ import { requireUser } from '@/lib/session';
 import { sendMail } from '@/lib/email';
 import { bucketOfTouch } from '@/lib/marketing';
 import type { TouchKind } from '@prisma/client';
+import { MARKETING_TASK_WHERE } from '@/lib/task-scope';
 
 const STATUSES: LeadStatus[] = ['NEW', 'CONTACTED', 'DEMO', 'WON', 'LOST'];
+
+// Since the team hub was merged in, Task holds both outreach tasks (source
+// null) and office tasks (source set). Every task mutation below is an
+// outreach action reached from the agenda or a lead, so each one is scoped to
+// the outreach half: an id that somehow arrived from the other side finds
+// nothing rather than editing an office task from a marketing screen.
+// See src/lib/task-scope.ts.
+async function marketingTaskOrNull(id: string) {
+  return prisma.task.findFirst({
+    where: { id, ...MARKETING_TASK_WHERE },
+    select: { id: true, leadId: true },
+  });
+}
 
 // When a message goes out, auto-complete any open lead-linked planner task for that
 // channel — so staff don't have to send AND tick a separate to-do.
@@ -17,7 +31,7 @@ async function closeLinkedTasks(leadId: string, kind: TouchKind, channel: string
   const bucket = bucketOfTouch(kind, channel);
   if (!bucket) return;
   await prisma.task.updateMany({
-    where: { leadId, channel: bucket, done: false },
+    where: { leadId, channel: bucket, done: false, ...MARKETING_TASK_WHERE },
     data: { done: true, doneAt: new Date() },
   });
 }
@@ -289,6 +303,8 @@ export async function toggleTaskDone(formData: FormData) {
   const id = String(formData.get('id') ?? '');
   if (!id) return;
   const done = String(formData.get('done') ?? '') === '1';
+  const found = await marketingTaskOrNull(id);
+  if (!found) return;
   const task = await prisma.task.update({
     where: { id },
     data: { done, doneAt: done ? new Date() : null },
@@ -306,6 +322,7 @@ export async function updateTask(formData: FormData) {
   const notes = String(formData.get('notes') ?? '').trim();
   const channel = String(formData.get('channel') ?? '').trim();
   const dueRaw = String(formData.get('dueAt') ?? '').trim();
+  if (!(await marketingTaskOrNull(id))) return;
   await prisma.task.update({
     where: { id },
     data: {
@@ -324,7 +341,8 @@ export async function deleteTask(formData: FormData) {
   await requireUser();
   const id = String(formData.get('id') ?? '');
   if (!id) return;
-  const task = await prisma.task.findUnique({ where: { id }, select: { leadId: true } });
+  const task = await marketingTaskOrNull(id);
+  if (!task) return;
   await prisma.task.delete({ where: { id } });
   revalidateMarketing();
   if (task?.leadId) revalidatePath(`/leads/${task.leadId}`);

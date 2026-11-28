@@ -18,6 +18,11 @@ function buildItems(isAdmin: boolean) {
   if (isAdmin) items.push({ href: '/marketing', label: 'Marketing' });
   items.push({ href: '/orders', label: 'Orders' });
   items.push({ href: '/invoices', label: 'Invoices' });
+  // The office portal, moved in from the team hub. Tasks sits first of the
+  // three because it is the one opened every day.
+  items.push({ href: '/tasks', label: 'Tasks' });
+  items.push({ href: '/contacts', label: 'Contacts' });
+  items.push({ href: '/documents', label: 'Documents' });
   return items;
 }
 
@@ -95,8 +100,11 @@ export function AppNav({ isAdmin, userName }: { isAdmin: boolean; userName: stri
 
   return (
     <>
-      {/* Desktop */}
-      <nav className="hidden md:flex items-center gap-0.5 text-sm">
+      {/* Desktop. `min-w-0` plus an internal scroll: ten items do not fit at
+          768 px, and a nav that pushes the page wider than the window gives
+          every screen a horizontal scrollbar. It shrinks and scrolls itself
+          instead; at 1280 px and up everything is visible at once. */}
+      <nav className="hidden md:flex min-w-0 overflow-x-auto items-center gap-0.5 text-sm">
         {ITEMS.map((it) => (
           <Link
             key={it.href}

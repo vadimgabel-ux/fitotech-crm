@@ -13,3 +13,4 @@ coverage
 .turbo
 prisma/*.db
 prisma/*.db-journal
+prisma/.hub-import/

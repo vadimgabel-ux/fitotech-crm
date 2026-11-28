@@ -102,7 +102,7 @@ export const luxDateTimeInputValue = (d: Date = new Date()) => {
 };
 
 // UTC offset of Europe/Luxembourg at a given instant, in milliseconds.
-function luxOffsetMs(at: Date): number {
+export function luxOffsetMs(at: Date): number {
   const label = new Intl.DateTimeFormat('en-US', {
     timeZone: LUX_TZ,
     timeZoneName: 'longOffset',
@@ -128,3 +128,63 @@ export function luxMonthStart(now: Date = new Date()): Date {
 
 export const luxMonthLabel = (d: Date = new Date()) =>
   new Intl.DateTimeFormat('en-GB', { timeZone: LUX_TZ, month: 'long', year: 'numeric' }).format(d);
+
+// ─────────────────────────────────────────────────────────────────────
+// The other direction: a Luxembourg wall-clock reading → the instant it
+// names. Needed wherever a date and a time arrive as separate strings —
+// an <input type="date"> plus an <input type="time">, or the hub's
+// `due_date` / `due_time` columns, which were written by a browser in
+// Luxembourg and mean nothing in any other zone.
+//
+// `new Date('2026-11-25T09:00')` would read the string in the *server's*
+// zone, which is UTC in Docker: an hour or two off for every task.
+// ─────────────────────────────────────────────────────────────────────
+
+// "2026-11-25" + "09:30" → the instant 09:30 Luxembourg time on that day.
+// A missing or malformed time means the start of that Luxembourg day, which
+// callers pair with an `allDay` flag so nothing ever renders a 00:00 that the
+// user never typed.
+export function luxWallClockToInstant(date: string, time?: string | null): Date | null {
+  const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date.trim());
+  if (!d) return null;
+  const t = /^(\d{1,2}):(\d{2})/.exec((time ?? '').trim());
+  const [y, mo, day] = [Number(d[1]), Number(d[2]), Number(d[3])];
+  const hh = t ? Number(t[1]) : 0;
+  const mm = t ? Number(t[2]) : 0;
+  if (mo < 1 || mo > 12 || day < 1 || day > 31 || hh > 23 || mm > 59) return null;
+
+  // Guess with the offset that applies *at* the guessed instant, then correct
+  // once: the only instants where one pass is not enough are inside the single
+  // skipped or repeated hour of a DST switch, and the second pass settles those
+  // on the same side of the switch as the browser would.
+  const naive = Date.UTC(y, mo - 1, day, hh, mm);
+  const first = new Date(naive - luxOffsetMs(new Date(naive)));
+  const corrected = new Date(naive - luxOffsetMs(first));
+  return corrected;
+}
+
+// The date part of a Luxembourg instant, as an <input type="date"> wants it.
+export const luxDatePart = (d: Date) => luxDateInputValue(d);
+
+// The time part, as an <input type="time"> wants it — "09:30".
+export function luxTimePart(d: Date): string {
+  const { hh, mm } = luxParts(d);
+  return `${hh}:${mm}`;
+}
+
+// Is this instant before the start of today in Luxembourg, i.e. overdue?
+export function isOverdueLux(dueAt: Date, now: Date = new Date()): boolean {
+  return dueAt.getTime() < now.getTime();
+}
+
+// "today" / "tomorrow" / "25 Nov" — how a due date reads on a phone.
+export function fmtDueDayLux(d: Date, now: Date = new Date()): string {
+  const day = luxDateInputValue(d);
+  const today = luxDateInputValue(now);
+  const tomorrow = luxDateInputValue(new Date(now.getTime() + 86_400_000));
+  const yesterday = luxDateInputValue(new Date(now.getTime() - 86_400_000));
+  if (day === today) return 'Today';
+  if (day === tomorrow) return 'Tomorrow';
+  if (day === yesterday) return 'Yesterday';
+  return fmtDateShortLux(d);
+}

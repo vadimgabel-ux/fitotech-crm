@@ -74,6 +74,13 @@ model User {
   cartridgeBatches CartridgeBatch[] @relation("BatchCreatedBy")
   lastPrintedBatches CartridgeBatch[] @relation("BatchLastPrintedBy")
   sentTouches     LeadTouch[]     @relation("TouchSentBy")
+
+  // Office portal (migrated from the team hub, 2026-11)
+  assignedTasks      Task[]           @relation("TaskAssignee")
+  createdTaskGroups  TaskGroup[]      @relation("TaskGroupCreatedBy")
+  taskComments       TaskComment[]    @relation("TaskCommentAuthor")
+  uploadedTaskFiles  TaskAttachment[] @relation("TaskAttachmentUploadedBy")
+  createdDocuments   Document[]       @relation("DocumentCreatedBy")
 }
 
 // Production-side modules (M01..M27 main, E01..E02 experimental)
@@ -415,6 +422,7 @@ model Lead {
 
   touches             LeadTouch[]
   tasks               Task[]
+  contacts            Contact[]
 
   @@index([status])
   @@index([segment])
@@ -485,6 +493,26 @@ model InboundMessage {
 // A lightweight planner task / reminder. May be tied to a Lead (follow up, call,
 // prep a sample) or standalone (e.g. "pull Horeca Expo exhibitor list in October").
 // Surfaced alongside due LeadTouches in the Marketing agenda + calendar.
+// ─────────────────────────────────────────────────────────────────────
+// Everything below `updatedAt` arrived with the team-hub merge (2026-11),
+// when the hub's `tasks` table was folded into this one. Two constraints
+// shaped it, because this model was already live in Marketing:
+//
+//   • every added field is optional or defaulted, and no field that existed
+//     before changed meaning. An outreach task written by the agenda, the
+//     inbox poller or `leads/actions.ts` still round-trips untouched.
+//   • the hub's `status ('open'|'done')` is NOT carried over as a second
+//     column — it maps onto `done`/`doneAt`, which stay the only truth about
+//     whether a task is finished.
+//
+// `source` is what separates the two worlds and it is load-bearing:
+//   null         → an outreach task; it belongs to the Marketing agenda and
+//                  calendar and is the only kind they query (see
+//                  src/lib/task-scope.ts).
+//   non-null     → an office task from the hub side ("hub" when created in
+//                  /tasks, "card" / "migrated-event" for imported rows); it
+//                  belongs to /tasks and never appears in the agenda.
+// ─────────────────────────────────────────────────────────────────────
 model Task {
   id          String    @id @default(cuid())
   title       String
@@ -499,8 +527,192 @@ model Task {
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
+  // Which portal the task belongs to. See the note above — this is the filter
+  // that keeps hub tasks out of the outreach agenda.
+  source      String?
+  // Stable import key, so re-running prisma/import-hub.ts imports nothing a
+  // second time. "hub:task:<hub row id>" for migrated rows, null otherwise.
+  sourceKey   String?   @unique
+
+  // Subtasks: one level is all the hub ever used, but the self-relation does
+  // not care. Deleting a parent deletes its children — a subtask has no
+  // meaning on its own.
+  parentId    String?
+  parent      Task?     @relation("TaskSubtasks", fields: [parentId], references: [id], onDelete: Cascade)
+  subtasks    Task[]    @relation("TaskSubtasks")
+
+  groupId     String?
+  group       TaskGroup? @relation(fields: [groupId], references: [id], onDelete: SetNull)
+
+  // A real relation, unlike the older `createdById` string — which is left
+  // exactly as it was, because the rows already in production hold values
+  // that were never checked against User.
+  assigneeId  String?
+  assignee    User?     @relation("TaskAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+
+  priority        Int       @default(0)   // 0 = normal, 1 = high (the hub only ever set these two)
+  pinned          Boolean   @default(false)
+  sortOrder       Int       @default(0)
+  // End of a multi-day or timed task. `dueAt` stays the single due timestamp
+  // that the agenda and the calendar sort on; this is only the far end.
+  dueEndAt        DateTime?
+  // True when the task is a day, not a moment. `dueAt` then holds the start of
+  // that Luxembourg day and the UI renders the date alone — it must never
+  // print the 00:00 that instant would otherwise read as.
+  allDay          Boolean   @default(false)
+  recur           String?                 // raw hub recurrence rule, carried through unparsed
+  recurUntil      DateTime?
+  reminderMinutes Int?                    // minutes before dueAt
+  color           String?                 // hub colour tag, e.g. "emerald"
+
+  contacts    TaskContact[]
+  comments    TaskComment[]
+  attachments TaskAttachment[]
+
   @@index([done, dueAt])
   @@index([leadId])
+  @@index([source, done, dueAt])
+  @@index([groupId])
+  @@index([parentId])
+  @@index([assigneeId])
+}
+
+// ─────────────────────────────────────────────────────────────────────
+// Office portal — tasks, contacts and documents migrated out of the team
+// hub (an Express + SQLite app) so the company has one portal instead of
+// two. Imported by prisma/import-hub.ts.
+// ─────────────────────────────────────────────────────────────────────
+
+// A heading in the task list — the hub called these "groups" ("Expo").
+model TaskGroup {
+  id          String    @id @default(cuid())
+  name        String    @unique
+  sortOrder   Int       @default(0)
+  sourceKey   String?   @unique
+  createdById String?
+  createdBy   User?     @relation("TaskGroupCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  tasks       Task[]
+
+  @@index([sortOrder])
+}
+
+// A person met at a trade show, handed over a business card, or come in
+// through a form on the website.
+//
+// Deliberately NOT a Lead and NOT a Client. A Lead is a sales opportunity
+// with a pipeline stage and scheduled outreach; a Client is somebody we
+// invoice. A Contact is neither yet — most of these are a scanned card from
+// one afternoon at an expo. `leadId` exists so one can later be pointed at a
+// lead it turned into; the import populates none of them.
+model Contact {
+  id        String   @id @default(cuid())
+  name      String
+  company   String?
+  email     String?
+  phone     String?
+  role      String?                       // grower | chef | restaurant | distributor | other
+  note      String?
+  lang      String   @default("en")
+  owner     String?                       // who at Fitotech collected them
+
+  // Consent. This sentence decides whether this person may be e-mailed at all
+  // ("paper business card, no consent to e-mail"), so it is never truncated
+  // away in storage and it is shown on screen wherever the contact is — not
+  // folded into `note`, where it would be read as trivia.
+  notice    String?
+  mailed    Boolean  @default(false)      // have we already sent them the one mail the notice allows?
+
+  eventTag  String?                       // which expo / event they came from
+  source    String?                       // card | scan | manual — a scanned card, a form, or typed in by hand
+  photo     String?                       // stored filename of the card photo; the file itself is not in the CRM yet
+  clientIp  String?                       // provenance for form submissions
+
+  leadId    String?
+  lead      Lead?    @relation(fields: [leadId], references: [id], onDelete: SetNull)
+
+  sourceKey String?  @unique              // "hub:contact:<hub row id>"
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tasks     TaskContact[]
+
+  @@index([name])
+  @@index([email])
+  @@index([company])
+  @@index([leadId])
+}
+
+// task ↔ contact. Explicit rather than implicit so the hub's link timestamp
+// survives: it records when somebody was tied to the follow-up, which is not
+// always when either row was created.
+model TaskContact {
+  taskId    String
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  contactId String
+  contact   Contact  @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([taskId, contactId])
+  @@index([contactId])
+}
+
+// A brochure, a price analysis, a link to something living elsewhere.
+// `kind = "file"` rows point at a `stored` filename on the hub's disk; those
+// files are not in the CRM yet (see the switch-over notes), so every surface
+// that shows one says so rather than offering a dead download.
+model Document {
+  id          String   @id @default(cuid())
+  title       String
+  description String?
+  kind        String   @default("file")   // file | link
+  url         String?                     // kind = link
+  filename    String?                     // original name, as uploaded
+  mime        String?
+  size        Int?                        // bytes
+  stored      String?                     // name on disk in the hub's upload directory
+  createdById String?
+  createdBy   User?    @relation("DocumentCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  sourceKey   String?  @unique            // "hub:doc:<hub row id>"
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([createdAt])
+  @@index([kind])
+}
+
+// A file hung off a task. Same story as Document: the bytes are still on the
+// hub, only the reference moved.
+model TaskAttachment {
+  id           String   @id @default(cuid())
+  taskId       String
+  task         Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  filename     String
+  mime         String?
+  size         Int?
+  stored       String?
+  uploadedById String?
+  uploadedBy   User?    @relation("TaskAttachmentUploadedBy", fields: [uploadedById], references: [id], onDelete: SetNull)
+  sourceKey    String?  @unique           // "hub:attachment:<hub row id>"
+  createdAt    DateTime @default(now())
+
+  @@index([taskId])
+}
+
+model TaskComment {
+  id        String   @id @default(cuid())
+  taskId    String
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  body      String
+  authorId  String?
+  author    User?    @relation("TaskCommentAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  sourceKey String?  @unique              // "hub:comment:<hub row id>"
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([taskId])
 }
 
 // ─────────────────────────────────────────────────────────────────────

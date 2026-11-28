@@ -6,6 +6,7 @@ import { cn } from '@/lib/cn';
 import { mondayOf } from '@/lib/date';
 import { bucketOfTouch, channelMeta, dayKey } from '@/lib/marketing';
 import { MarketingNav } from '../MarketingNav';
+import { MARKETING_TASK_WHERE } from '@/lib/task-scope';
 
 export const dynamic = 'force-dynamic';
 
@@ -58,7 +59,9 @@ export default async function CalendarPage({
       take: 1000,
     }),
     prisma.task.findMany({
-      where: { done: false, dueAt: { gte: gridStart, lte: gridEnd } },
+      // Outreach tasks only — the office half of the Task table belongs to
+      // /tasks (src/lib/task-scope.ts).
+      where: { done: false, dueAt: { gte: gridStart, lte: gridEnd }, ...MARKETING_TASK_WHERE },
       include: { lead: true },
       take: 500,
     }),

@@ -8,6 +8,7 @@ import {
   bucketOfTouch, TOUCH_ORDER, dateBucket, DATE_BUCKET_LABEL,
   channelMeta, type DateBucket, type OutreachBucket,
 } from '@/lib/marketing';
+import { MARKETING_TASK_WHERE } from '@/lib/task-scope';
 import { MarketingNav } from '../MarketingNav';
 import { AddTaskForm } from '../AddTaskForm';
 import { TouchRow, TaskRow } from '../AgendaRow';
@@ -71,7 +72,10 @@ export default async function TodayPage({
       take: 1000,
     }),
     prisma.task.findMany({
-      where: { done: false },
+      // Outreach tasks only. Office tasks live in the same table since the
+      // team hub was merged in, and an expo errand in this agenda pushes a due
+      // follow-up off the first screen — see src/lib/task-scope.ts.
+      where: { done: false, ...MARKETING_TASK_WHERE },
       include: { lead: true },
       orderBy: [{ dueAt: 'asc' }],
       take: 500,
