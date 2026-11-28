@@ -4,18 +4,26 @@ import { prisma } from '@/lib/prisma';
 import { Card, CardBody } from '@/components/ui/Card';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { OFFICE_TASK_WHERE } from '@/lib/task-scope';
-import { TaskForm } from '../TaskForm';
+import { TaskForm, type TaskFormFor } from '../TaskForm';
 
 export const dynamic = 'force-dynamic';
+
+// /tasks/new                — a task on its own
+// /tasks/new?parent=<id>    — a step under another task
+// /tasks/new?client=<id>    — a task for a client, started from their page
+// /tasks/new?contact=<id>   — the same for a contact
+//
+// The person's id arrives in the URL and is looked up here rather than trusted:
+// an id that names nobody is a 404, not a task quietly filed under nothing.
 
 export default async function NewTaskPage({
   searchParams,
 }: {
-  searchParams: Promise<{ parent?: string }>;
+  searchParams: Promise<{ parent?: string; client?: string; contact?: string }>;
 }) {
-  const { parent } = await searchParams;
+  const { parent, client, contact } = await searchParams;
 
-  const [groups, users, parentTask] = await Promise.all([
+  const [groups, users, parentTask, clientRow, contactRow] = await Promise.all([
     prisma.taskGroup.findMany({
       orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
       select: { id: true, name: true },
@@ -31,11 +39,38 @@ export default async function NewTaskPage({
           select: { id: true, title: true },
         })
       : null,
+    client ? prisma.client.findUnique({ where: { id: client }, select: { id: true, name: true } }) : null,
+    contact
+      ? prisma.contact.findUnique({ where: { id: contact }, select: { id: true, name: true } })
+      : null,
   ]);
 
   if (parent && !parentTask) notFound();
+  if (client && !clientRow) notFound();
+  if (contact && !contactRow) notFound();
 
-  const backHref = parentTask ? `/tasks/${parentTask.id}` : '/tasks';
+  const forPerson: TaskFormFor | undefined = clientRow
+    ? {
+        name: clientRow.name,
+        what: 'the client',
+        clientId: clientRow.id,
+        backTo: `/clients/${clientRow.id}/edit`,
+      }
+    : contactRow
+      ? {
+          name: contactRow.name,
+          what: 'the contact',
+          contactId: contactRow.id,
+          backTo: `/contacts/${contactRow.id}`,
+        }
+      : undefined;
+
+  const backHref = forPerson?.backTo ?? (parentTask ? `/tasks/${parentTask.id}` : '/tasks');
+  const backLabel = forPerson
+    ? forPerson.name
+    : parentTask
+      ? 'Back to the task'
+      : 'Tasks';
 
   return (
     <div className="max-w-md mx-auto">
@@ -43,7 +78,7 @@ export default async function NewTaskPage({
         href={backHref}
         className="inline-flex items-center min-h-11 -ml-1 px-1 text-sm text-neutral-500 hover:text-brand-700 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
       >
-        ← {parentTask ? 'Back to the task' : 'Tasks'}
+        ← {backLabel}
       </Link>
       <PageHeader title={parentTask ? 'New step' : 'New task'} />
       <Card>
@@ -54,6 +89,7 @@ export default async function NewTaskPage({
             parentId={parentTask?.id}
             parentTitle={parentTask?.title}
             cancelHref={backHref}
+            forPerson={forPerson}
           />
         </CardBody>
       </Card>

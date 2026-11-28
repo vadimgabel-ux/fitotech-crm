@@ -28,6 +28,19 @@ export type TaskFormInitial = {
 export type GroupOption = { id: string; name: string };
 export type UserOption = { id: string; name: string };
 
+/**
+ * The person the task is being written for, when the form was opened from
+ * their page. `backTo` is where "Add task" returns to — the client or contact
+ * he was reading, not the task list he never went to.
+ */
+export type TaskFormFor = {
+  name: string;
+  what: string;
+  clientId?: string;
+  contactId?: string;
+  backTo: string;
+};
+
 export function TaskForm({
   initial,
   groups,
@@ -35,6 +48,7 @@ export function TaskForm({
   parentId,
   parentTitle,
   cancelHref,
+  forPerson,
 }: {
   initial?: TaskFormInitial;
   groups: GroupOption[];
@@ -42,6 +56,7 @@ export function TaskForm({
   parentId?: string;
   parentTitle?: string;
   cancelHref: string;
+  forPerson?: TaskFormFor;
 }) {
   const router = useRouter();
   const action = initial ? updateOfficeTask.bind(null, initial.id) : createOfficeTask;
@@ -55,6 +70,22 @@ export function TaskForm({
   return (
     <form action={formAction} className="space-y-4">
       {parentId && <input type="hidden" name="parentId" value={parentId} />}
+
+      {forPerson && (
+        <>
+          {forPerson.clientId && (
+            <input type="hidden" name="clientId" value={forPerson.clientId} />
+          )}
+          {forPerson.contactId && (
+            <input type="hidden" name="contactId" value={forPerson.contactId} />
+          )}
+          <input type="hidden" name="backTo" value={forPerson.backTo} />
+          <p className="rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-800 max-w-prose">
+            For <span className="font-semibold">{forPerson.name}</span>. The task is attached to
+            them, and saving brings you back to {forPerson.what}.
+          </p>
+        </>
+      )}
 
       {parentTitle && (
         <p className="rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3 text-sm text-neutral-700 max-w-prose">

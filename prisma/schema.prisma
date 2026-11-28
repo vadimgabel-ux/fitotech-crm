@@ -190,6 +190,7 @@ model Client {
   cartridges  Cartridge[]
   convertedLeads Lead[]   @relation("LeadConvertedClient")
   orders      Order[]
+  tasks       Task[]
 
   @@index([name])
 }
@@ -523,6 +524,14 @@ model Task {
   channel     String?                    // optional tag/icon: email | linkedin | instagram | whatsapp | call | visit | other
   leadId      String?
   lead        Lead?     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  // The person this task is for, when that person is somebody we invoice. A
+  // Client was "somebody we invoice" when this table was written, so a task
+  // could be attached to a lead or to a contact but never to a client — and
+  // opening a client therefore showed orders and nothing to do. Deleting the
+  // client clears the link and keeps the task: the job ("send the price list")
+  // outlives the account it was filed under.
+  clientId    String?
+  client      Client?   @relation(fields: [clientId], references: [id], onDelete: SetNull)
   createdById String?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
@@ -571,6 +580,7 @@ model Task {
 
   @@index([done, dueAt])
   @@index([leadId])
+  @@index([clientId])
   @@index([source, done, dueAt])
   @@index([groupId])
   @@index([parentId])

@@ -1,9 +1,10 @@
 import Link from 'next/link';
 import { cn } from '@/lib/cn';
 import { fmtDueDayLux, fmtTimeLux } from '@/lib/date';
+import { taskPerson, type TaskPeopleData } from '@/lib/task-people';
 import { ToggleDoneButton } from './ToggleDoneButton';
 
-export type TaskRowData = {
+export type TaskRowData = TaskPeopleData & {
   id: string;
   title: string;
   notes: string | null;
@@ -15,6 +16,27 @@ export type TaskRowData = {
   assignee: { name: string } | null;
   _count: { contacts: number; attachments: number; comments: number; subtasks: number };
 };
+
+/** What a row needs selected: the row's own columns, plus whose task it is. */
+export const TASK_ROW_SELECT = {
+  id: true,
+  title: true,
+  notes: true,
+  dueAt: true,
+  allDay: true,
+  done: true,
+  pinned: true,
+  priority: true,
+  assignee: { select: { name: true } },
+  client: { select: { id: true, name: true } },
+  lead: { select: { id: true, name: true, venue: true } },
+  contacts: {
+    orderBy: { createdAt: 'asc' },
+    take: 1,
+    select: { contact: { select: { id: true, name: true } } },
+  },
+  _count: { select: { contacts: true, attachments: true, comments: true, subtasks: true } },
+} as const;
 
 // A due date reads as a word where there is a word for it, and as a date
 // otherwise. An all-day task never shows a time: `dueAt` holds the start of the
@@ -33,19 +55,28 @@ export function TaskRow({
   task,
   now,
   nested = false,
+  hidePerson = false,
 }: {
   task: TaskRowData;
   now: Date;
   nested?: boolean;
+  /**
+   * On a person's own page the name is the heading above the list, so the row
+   * would print it twice. Anybody *else* on the task is still worth saying.
+   */
+  hidePerson?: boolean;
 }) {
   const overdue = isOverdue(task, now);
+  // Who the task is for leads the context line and is never a count: "1
+  // contact" is not an answer to "who is this for" (see src/lib/task-people.ts).
+  const found = taskPerson(task);
+  const person = hidePerson ? null : found;
+  const othersOnly = hidePerson && found && found.others > 0 ? found.others : 0;
 
-  // Max three facts on the context line, per ui-guidelines §5.
+  // Max three facts on the context line, per ui-guidelines §5 — and the person
+  // above has taken one of the three, so the contact count is gone from here.
   const facts: string[] = [];
   if (task.assignee) facts.push(task.assignee.name);
-  if (task._count.contacts > 0) {
-    facts.push(`${task._count.contacts} contact${task._count.contacts === 1 ? '' : 's'}`);
-  }
   if (task._count.attachments > 0) {
     facts.push(`${task._count.attachments} file${task._count.attachments === 1 ? '' : 's'}`);
   } else if (task._count.comments > 0) {
@@ -86,6 +117,30 @@ export function TaskRow({
         </span>
 
         <span className="flex flex-wrap items-baseline gap-x-2 text-xs">
+          {/* One name, truncated rather than wrapped, so a long one cannot
+              push the date off a 390 px screen. "+2" stands for everybody
+              else on the task; the task page lists them. */}
+          {person && (
+            <span className="inline-flex max-w-[11rem] items-baseline gap-1 sm:max-w-[16rem]">
+              <span
+                className={cn(
+                  'min-w-0 truncate font-medium',
+                  task.done ? 'text-neutral-500' : 'text-neutral-700',
+                )}
+              >
+                {person.name}
+              </span>
+              {person.others > 0 && (
+                <span className="shrink-0 tabular-nums text-neutral-500">+{person.others}</span>
+              )}
+            </span>
+          )}
+          {othersOnly > 0 && (
+            <span className="tabular-nums text-neutral-600">
+              {othersOnly} other {othersOnly === 1 ? 'person' : 'people'}
+            </span>
+          )}
+          {(person || othersOnly > 0) && <span className="text-neutral-400">·</span>}
           {task.dueAt && (
             <span
               className={cn(

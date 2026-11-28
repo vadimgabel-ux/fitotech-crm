@@ -21,7 +21,7 @@ import {
   toggleOfficeTaskDone,
   unlinkContactFromTask,
 } from '../actions';
-import { TaskRow, isOverdue, type TaskRowData } from '../TaskRow';
+import { TaskRow, TASK_ROW_SELECT, isOverdue, type TaskRowData } from '../TaskRow';
 import { LinkContactPanel } from '../LinkContactPanel';
 
 export const dynamic = 'force-dynamic';
@@ -38,21 +38,11 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
     include: {
       group: { select: { id: true, name: true } },
       assignee: { select: { name: true, email: true } },
+      client: { select: { id: true, name: true } },
       parent: { select: { id: true, title: true } },
       subtasks: {
         orderBy: [{ done: 'asc' }, { dueAt: 'asc' }, { sortOrder: 'asc' }],
-        select: {
-          id: true,
-          title: true,
-          notes: true,
-          dueAt: true,
-          allDay: true,
-          done: true,
-          pinned: true,
-          priority: true,
-          assignee: { select: { name: true } },
-          _count: { select: { contacts: true, attachments: true, comments: true, subtasks: true } },
-        },
+        select: TASK_ROW_SELECT,
       },
       contacts: {
         orderBy: { createdAt: 'asc' },
@@ -254,10 +244,24 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
       <Card className="mb-5">
         <CardBody>
           <SectionLabel>People on this task</SectionLabel>
+
+          {/* The client it is filed under, if it was started from one. */}
+          {task.client && (
+            <p className="mb-2 flex flex-wrap items-center gap-x-1 text-sm text-neutral-700">
+              For the client
+              <Link
+                href={`/clients/${task.client.id}/edit`}
+                className="inline-flex min-h-11 items-center rounded px-1 font-medium text-brand-700 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+              >
+                {task.client.name} →
+              </Link>
+            </p>
+          )}
+
           {task.contacts.length === 0 ? (
             <p className="text-sm text-neutral-600 max-w-prose">
-              Nobody is linked yet. Link the person this task is about and their e-mail, phone and
-              consent note are one tap away.
+              No contact is linked yet. Link the person this task is about and their e-mail, phone
+              and consent note are one tap away.
             </p>
           ) : (
             <ul className="divide-y divide-neutral-100 -mx-1">

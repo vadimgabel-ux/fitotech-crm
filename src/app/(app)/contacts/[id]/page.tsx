@@ -6,12 +6,12 @@ import { Button } from '@/components/ui/Button';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { MobilePrimaryAction } from '@/components/MobilePrimaryAction';
 import { ConfirmSubmitButton } from '@/components/ui/ConfirmDialog';
-import { cn } from '@/lib/cn';
-import { fmtDateLux, fmtDateTimeLux } from '@/lib/date';
+import { fmtDateTimeLux } from '@/lib/date';
+import { storedFileState } from '@/lib/uploads';
 import { contactRoleLabel, contactSourceLong } from '@/lib/office';
 import { ConsentNote } from '../ConsentNote';
 import { deleteContact } from '../actions';
-import { dueLabel, isOverdue } from '../../tasks/TaskRow';
+import { TaskRow, TASK_ROW_SELECT, isOverdue, type TaskRowData } from '../../tasks/TaskRow';
 
 export const dynamic = 'force-dynamic';
 
@@ -44,18 +44,7 @@ export default async function ContactDetailPage({ params }: { params: Promise<{ 
       lead: { select: { id: true, name: true, venue: true } },
       tasks: {
         orderBy: { createdAt: 'desc' },
-        include: {
-          task: {
-            select: {
-              id: true,
-              title: true,
-              done: true,
-              dueAt: true,
-              allDay: true,
-              group: { select: { name: true } },
-            },
-          },
-        },
+        include: { task: { select: TASK_ROW_SELECT } },
       },
     },
   });
@@ -64,6 +53,21 @@ export default async function ContactDetailPage({ params }: { params: Promise<{ 
 
   const now = new Date();
   const openTasks = contact.tasks.filter((t) => !t.task.done);
+  // Open first, oldest date first — the same order the task list uses, so the
+  // thing that is late is at the top here too.
+  const taskRows = [...contact.tasks]
+    .map((t) => t.task as unknown as TaskRowData)
+    .sort((a, b) => {
+      if (a.done !== b.done) return a.done ? 1 : -1;
+      return (a.dueAt?.getTime() ?? Infinity) - (b.dueAt?.getTime() ?? Infinity);
+    });
+
+  const overdueTasks = taskRows.filter((t) => isOverdue(t, now)).length;
+
+  // The card photograph: the bytes are under UPLOAD_DIR and `/contacts/<id>/photo`
+  // serves them. Only a row whose file really is missing gets a sentence
+  // instead of the picture.
+  const photoState = await storedFileState(contact.photo);
 
   return (
     <div className="max-w-3xl mx-auto">
@@ -156,14 +160,56 @@ export default async function ContactDetailPage({ params }: { params: Promise<{ 
         <Card className="mb-5">
           <CardBody>
             <SectionLabel>Card photo</SectionLabel>
-            <p className="text-sm text-neutral-700 max-w-prose">
-              A photo of the paper card was taken, stored as{' '}
-              <span className="font-medium break-all">{contact.photo}</span>.
-            </p>
-            <p className="mt-1 text-sm text-amber-800 max-w-prose">
-              The image itself is not here yet — it is still on the old hub. The details above were
-              read off it when the card was scanned.
-            </p>
+            {photoState === 'ok' ? (
+              <>
+                {/* The card itself, big enough to read a handwritten number
+                    off on a phone, and a tap opens it full size. */}
+                <a
+                  href={`/contacts/${contact.id}/photo`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="block overflow-hidden rounded-xl border border-neutral-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={`/contacts/${contact.id}/photo`}
+                    alt={`Business card of ${contact.name}`}
+                    className="block w-full max-w-sm bg-neutral-50 object-contain"
+                  />
+                </a>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <a
+                    href={`/contacts/${contact.id}/photo`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-11 items-center rounded-full border border-neutral-200 px-4 text-sm font-semibold text-brand-700 active:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                  >
+                    Open full size
+                  </a>
+                  <a
+                    href={`/contacts/${contact.id}/photo?download=1`}
+                    className="inline-flex min-h-11 items-center rounded-full border border-neutral-200 px-4 text-sm font-medium text-neutral-700 active:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                  >
+                    Save
+                  </a>
+                </div>
+                <p className="mt-2 text-xs text-neutral-500 max-w-prose">
+                  The details above were read off this card when it was scanned.
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="text-sm text-neutral-700 max-w-prose">
+                  A photo of the paper card was taken, stored as{' '}
+                  <span className="font-medium break-all">{contact.photo}</span>.
+                </p>
+                <p className="mt-1 text-sm text-amber-800 max-w-prose">
+                  {photoState === 'unconfigured'
+                    ? 'File storage is not set up on this server, so the image cannot be shown.'
+                    : `The image itself is missing from the server — nothing called ${contact.photo} is in the upload directory. The details above were read off it when the card was scanned.`}
+                </p>
+              </>
+            )}
           </CardBody>
         </Card>
       )}
@@ -179,54 +225,38 @@ export default async function ContactDetailPage({ params }: { params: Promise<{ 
         </Card>
       )}
 
+      {/* Their tasks, in the same rows the task list and the client page use —
+          tick box and all, so a follow-up can be closed from the person. */}
       <Card className="mb-5 overflow-hidden">
-        <div className="px-4 pt-4 sm:px-6">
-          <SectionLabel>
-            Tasks
-            {contact.tasks.length > 0 && ` · ${openTasks.length} of ${contact.tasks.length} open`}
-          </SectionLabel>
-        </div>
+        <CardBody className="pb-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <SectionLabel>Tasks</SectionLabel>
+              <p className="text-sm text-neutral-500 tabular-nums">
+                {contact.tasks.length === 0
+                  ? 'None yet'
+                  : `${openTasks.length} open${overdueTasks > 0 ? ` · ${overdueTasks} overdue` : ''} · ${contact.tasks.length} in all`}
+              </p>
+            </div>
+            <Link href={`/tasks/new?contact=${contact.id}`} className="inline-flex">
+              <Button variant="secondary" size="md">
+                New task
+              </Button>
+            </Link>
+          </div>
+        </CardBody>
         {contact.tasks.length === 0 ? (
           <CardBody className="pt-0">
             <p className="text-sm text-neutral-600 max-w-prose">
-              No task mentions this person. Open a task and link them from there to put the
-              follow-up and the consent note on one screen.
+              No task mentions this person yet. Start one here and it is attached to them, with
+              their e-mail, phone and consent note one tap away.
             </p>
           </CardBody>
         ) : (
-          <ul className="divide-y divide-neutral-100">
-            {contact.tasks.map(({ task }) => {
-              const overdue = isOverdue(task, now);
-              return (
-                <li key={task.id}>
-                  <Link
-                    href={`/tasks/${task.id}`}
-                    className="block min-h-11 p-4 active:bg-neutral-50 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-500"
-                  >
-                    <span
-                      className={cn(
-                        'block break-words text-[15px]',
-                        task.done
-                          ? 'text-neutral-500 line-through'
-                          : 'font-medium text-neutral-900',
-                      )}
-                    >
-                      {task.title}
-                    </span>
-                    <span className="mt-0.5 block text-xs">
-                      <span className={overdue ? 'font-medium text-red-800' : 'text-neutral-500'}>
-                        {task.done
-                          ? 'Done'
-                          : task.dueAt
-                            ? `${overdue ? '⚠ Overdue · ' : ''}${dueLabel(task.dueAt, task.allDay, now)}`
-                            : 'Open · no date'}
-                      </span>
-                      {task.group && <span className="text-neutral-500"> · {task.group.name}</span>}
-                    </span>
-                  </Link>
-                </li>
-              );
-            })}
+          <ul className="border-t border-neutral-200 divide-y divide-neutral-100">
+            {taskRows.map((task) => (
+              <TaskRow key={task.id} task={task} now={now} hidePerson />
+            ))}
           </ul>
         )}
       </Card>

@@ -9,6 +9,7 @@ import { MobileActionBar } from '@/components/MobilePrimaryAction';
 import { centsToEur, gramsToKg } from '@/lib/money';
 import { fmtDueDayLux, fmtWeekdayLux, luxDayStart, mondayOf } from '@/lib/date';
 import { OFFICE_TASK_WHERE } from '@/lib/task-scope';
+import { TASK_PEOPLE_SELECT, taskPerson } from '@/lib/task-people';
 import { cn } from '@/lib/cn';
 
 export const dynamic = 'force-dynamic';
@@ -49,7 +50,13 @@ const TONE: Record<Tone, string> = {
   calm: 'text-gray-900',
 };
 
-type Item = { href: string; primary: string; meta?: string };
+type Item = {
+  href: string;
+  primary: string;
+  meta?: string;
+  /** Who the line is for — a task's contact, lead or client. */
+  person?: string;
+};
 
 type Group = {
   key: string;
@@ -103,9 +110,16 @@ function AttentionGroup({ group }: { group: Group }) {
             <li key={it.href + it.primary}>
               <Link
                 href={it.href}
-                className="flex min-h-11 items-baseline gap-3 py-2 pl-[4.25rem] pr-4 active:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-500 sm:pl-[5.25rem] sm:pr-6"
+                className="flex min-h-11 items-center gap-3 py-2 pl-[4.25rem] pr-4 active:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-500 sm:pl-[5.25rem] sm:pr-6"
               >
-                <span className="min-w-0 flex-1 truncate text-sm text-gray-700">{it.primary}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm text-gray-700">{it.primary}</span>
+                  {/* Who it is for, on its own line: at this indent there is no
+                      room beside the title on a 390 px screen. */}
+                  {it.person && (
+                    <span className="block truncate text-xs text-gray-500">{it.person}</span>
+                  )}
+                </span>
                 {it.meta && (
                   <span className="shrink-0 text-xs tabular-nums text-gray-500">{it.meta}</span>
                 )}
@@ -134,7 +148,14 @@ export default async function TodayPage() {
   const weekStart = mondayOf(now);
   const cycleCutoff = new Date(now.getTime() - CYCLE_CHECK_DAYS * 86_400_000);
 
-  const taskSelect = { id: true, title: true, dueAt: true } as const;
+  // The same rule as the task list: a task line says who it is for.
+  const taskSelect = {
+    id: true,
+    title: true,
+    dueAt: true,
+    ...TASK_PEOPLE_SELECT,
+    _count: { select: { contacts: true } },
+  } as const;
 
   const [
     overdueTasks,
@@ -211,6 +232,13 @@ export default async function TodayPage() {
 
   const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 
+  // "Vadim Gabel" or "Vadim Gabel +2" — the same rule as the task list.
+  const personLine = (t: Parameters<typeof taskPerson>[0]) => {
+    const p = taskPerson(t);
+    if (!p) return undefined;
+    return p.others > 0 ? `${p.name} +${p.others}` : p.name;
+  };
+
   // Ranked: what hurts if it waits comes first.
   const groups: Group[] = ([
     {
@@ -222,6 +250,7 @@ export default async function TodayPage() {
       items: overdueTasks.map((t) => ({
         href: `/tasks/${t.id}`,
         primary: t.title,
+        person: personLine(t),
         meta: t.dueAt ? fmtDueDayLux(t.dueAt, now) : undefined,
       })),
     },
@@ -243,7 +272,11 @@ export default async function TodayPage() {
       label: `${plural(dueTodayCount, 'task', 'tasks')} due today`,
       href: '/tasks',
       tone: 'attention',
-      items: dueTodayTasks.map((t) => ({ href: `/tasks/${t.id}`, primary: t.title })),
+      items: dueTodayTasks.map((t) => ({
+        href: `/tasks/${t.id}`,
+        primary: t.title,
+        person: personLine(t),
+      })),
     },
     {
       key: 'pack',

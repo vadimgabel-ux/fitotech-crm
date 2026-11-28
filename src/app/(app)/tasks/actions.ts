@@ -28,7 +28,28 @@ const schema = z.object({
   priority: z.string().trim().optional(),
   pinned: z.string().trim().optional(),
   reminderMinutes: z.string().trim().optional(),
+  // Set when the form was opened from a person's page: the client the task is
+  // filed under, the contact to link, and where to go back to afterwards.
+  clientId: z.string().trim().optional(),
+  contactId: z.string().trim().optional(),
+  backTo: z.string().trim().optional(),
 });
+
+/**
+ * Where "Add task" returns to. A task started from a client belongs back on
+ * that client, not on the task list — the form was opened from a screen the
+ * user was in the middle of reading.
+ *
+ * The value arrives in a form field, so it is treated as input: only the three
+ * person screens are accepted, by shape, and anything else falls back to the
+ * task itself. An unchecked value here would make the form an open redirect.
+ */
+const PERSON_HREF = /^\/(clients\/[A-Za-z0-9_-]+\/edit|contacts\/[A-Za-z0-9_-]+|leads\/[A-Za-z0-9_-]+)$/;
+
+function safeBackTo(backTo?: string): string | null {
+  const v = (backTo ?? '').trim();
+  return v && PERSON_HREF.test(v) ? v : null;
+}
 
 function revalidateTasks(id?: string) {
   revalidatePath('/tasks');
@@ -36,8 +57,10 @@ function revalidateTasks(id?: string) {
     revalidatePath(`/tasks/${id}`);
     revalidatePath(`/tasks/${id}/edit`);
   }
-  // A task can be shown on a contact's page through TaskContact.
+  // A task can be shown on a contact's page through TaskContact, and on a
+  // client's through Task.clientId.
   revalidatePath('/contacts');
+  revalidatePath('/clients');
 }
 
 function parse(formData: FormData) {
@@ -55,6 +78,9 @@ function parse(formData: FormData) {
     priority: formData.get('priority') ?? '',
     pinned: formData.get('pinned') ?? '',
     reminderMinutes: formData.get('reminderMinutes') ?? '',
+    clientId: formData.get('clientId') ?? '',
+    contactId: formData.get('contactId') ?? '',
+    backTo: formData.get('backTo') ?? '',
   });
 }
 
@@ -121,9 +147,24 @@ export async function createOfficeTask(_prev: string | null, formData: FormData)
     groupId = await resolveGroupId(v.groupId, v.newGroupName);
   }
 
+  // Attached to a person, when the form was opened from one. A client id that
+  // names nothing is dropped rather than failing the save: the task is the
+  // thing being written, and a bad id in a hidden field is not the user's
+  // mistake to be punished for.
+  const clientId = v.clientId
+    ? (await prisma.client.findUnique({ where: { id: v.clientId }, select: { id: true } }))?.id ??
+      null
+    : null;
+  const contactId = v.contactId
+    ? (await prisma.contact.findUnique({ where: { id: v.contactId }, select: { id: true } }))?.id ??
+      null
+    : null;
+
   const created = await prisma.task.create({
     data: {
       title: v.title,
+      clientId,
+      ...(contactId ? { contacts: { create: { contactId } } } : {}),
       notes: v.notes || null,
       dueAt,
       allDay,
@@ -141,6 +182,13 @@ export async function createOfficeTask(_prev: string | null, formData: FormData)
   });
 
   revalidateTasks(created.id);
+  if (clientId) revalidatePath(`/clients/${clientId}/edit`);
+  if (contactId) revalidatePath(`/contacts/${contactId}`);
+
+  // Back to the person whose page this was started from, if that is where it
+  // came from; otherwise to the task that was just written.
+  const back = safeBackTo(v.backTo);
+  if (back) redirect(back);
   redirect(created.parentId ? `/tasks/${created.parentId}` : `/tasks/${created.id}`);
 }
 

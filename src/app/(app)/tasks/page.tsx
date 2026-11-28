@@ -5,25 +5,16 @@ import { Button } from '@/components/ui/Button';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { MobilePrimaryAction } from '@/components/MobilePrimaryAction';
 import { OFFICE_TASK_WHERE } from '@/lib/task-scope';
-import { TaskRow, isOverdue, type TaskRowData } from './TaskRow';
+import { TaskRow, TASK_ROW_SELECT, isOverdue, type TaskRowData } from './TaskRow';
 
 export const dynamic = 'force-dynamic';
 
 const ROW_SELECT = {
-  id: true,
-  title: true,
-  notes: true,
-  dueAt: true,
-  allDay: true,
-  done: true,
-  pinned: true,
-  priority: true,
+  ...TASK_ROW_SELECT,
   sortOrder: true,
   parentId: true,
   groupId: true,
   doneAt: true,
-  assignee: { select: { name: true } },
-  _count: { select: { contacts: true, attachments: true, comments: true, subtasks: true } },
 } as const;
 
 type Row = TaskRowData & {
