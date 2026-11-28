@@ -182,6 +182,7 @@ model Client {
   invoices    Invoice[]
   cartridges  Cartridge[]
   convertedLeads Lead[]   @relation("LeadConvertedClient")
+  orders      Order[]
 
   @@index([name])
 }
@@ -500,4 +501,104 @@ model Task {
 
   @@index([done, dueAt])
   @@index([leadId])
+}
+
+// ─────────────────────────────────────────────────────────────────────
+// Orders — paid webshop orders pushed in from the public website.
+//
+// The Astro site owns the checkout (its own SQLite `orders` / `order_items`
+// tables) and pushes each order to /api/external/orders twice: once when it
+// is placed (PENDING) and once when Revolut confirms payment (PAID). The
+// Revolut webhook may also be retried, so the push is keyed on `ref` and
+// idempotent — never create a second row for the same reference.
+//
+// Before this model existed, a paid order was pushed as a Lead and got
+// merged into whatever open lead shared the e-mail, which made orders
+// effectively disappear. Orders now have their own home.
+//
+// Money mirrors the site exactly: integer cents, VAT already included in
+// totalCents (subtotal + shipping + vat = total). Never recompute it here —
+// the site's number is what the customer was actually charged.
+// ─────────────────────────────────────────────────────────────────────
+
+enum OrderStatus {
+  PENDING     // checkout started / awaiting Revolut confirmation
+  PAID        // payment confirmed — ready to pack
+  SHIPPED     // handed to the carrier (trackingNumber / carrier filled in)
+  CANCELLED   // abandoned or cancelled before shipping
+  REFUNDED    // money returned to the customer
+}
+
+model Order {
+  id                 String      @id @default(cuid())
+  ref                String      @unique               // human reference, e.g. "F-HH4297" — the idempotency key
+  status             OrderStatus @default(PENDING)
+
+  // Customer as typed at checkout (snapshot — not a FK, the buyer may not be a Client)
+  customerName       String
+  customerEmail      String
+  customerPhone      String?
+
+  // Shipping address. Nullable because a PENDING push can arrive before the
+  // address step is finished; a paid order always carries the full set.
+  addressLine1       String?
+  addressLine2       String?
+  city               String?
+  postcode           String?
+  countryCode        String?     @db.VarChar(2)         // ISO-3166-1 alpha-2, e.g. "LU"
+  countryName        String?
+  note               String?                            // delivery note from the customer
+
+  // Money — integer cents, VAT inclusive in totalCents
+  subtotalCents      Int         @default(0)
+  shippingCents      Int         @default(0)
+  vatCents           Int         @default(0)
+  totalCents         Int         @default(0)
+  currency           String      @default("EUR") @db.VarChar(3)
+
+  language           String      @default("en")         // en | de | fr | nl — locale the order was placed in
+  clientIp           String?
+
+  // Payment (Revolut Merchant API)
+  revolutOrderId     String?
+  revolutCheckoutUrl String?
+
+  placedAt           DateTime    @default(now())        // created_at on the site
+  paidAt             DateTime?
+  shippedAt          DateTime?
+  cancelledAt        DateTime?
+  trackingNumber     String?
+  carrier            String?
+
+  // Filled in by step 2 of the plan (match a webshop buyer to a billing Client).
+  // Nullable and SetNull on purpose: an order must survive its client being removed.
+  clientId           String?
+  client             Client?     @relation(fields: [clientId], references: [id], onDelete: SetNull)
+
+  createdAt          DateTime    @default(now())
+  updatedAt          DateTime    @updatedAt
+
+  items              OrderItem[]
+
+  @@index([status])
+  @@index([placedAt])
+  @@index([customerEmail])
+  @@index([clientId])
+}
+
+// One line of an order. The site's order_items rows have no stable id, so an
+// update replaces the whole set for that order (delete + recreate) — hence the
+// cascade and the explicit `position` for stable display order.
+model OrderItem {
+  id              String  @id @default(cuid())
+  orderId         String
+  order           Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  sku             String?
+  name            String                 // snapshot of the product name as sold
+  quantity        Int     @default(1)
+  unitPriceCents  Int
+  totalPriceCents Int
+  position        Int     @default(0)
+
+  @@index([orderId])
 }

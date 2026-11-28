@@ -16,6 +16,7 @@ function buildItems(isAdmin: boolean) {
     { href: '/measurements', label: 'Measurements' },
   ];
   if (isAdmin) items.push({ href: '/marketing', label: 'Marketing' });
+  items.push({ href: '/orders', label: 'Orders' });
   items.push({ href: '/invoices', label: 'Invoices' });
   return items;
 }

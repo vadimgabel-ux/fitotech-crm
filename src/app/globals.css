@@ -10,6 +10,29 @@
   body {
     @apply font-sans text-gray-900 antialiased bg-white;
   }
+
+  /* Honour the OS "Reduce Motion" setting: no smooth scrolling, no pulsing
+     skeletons, no hover lift on buttons. Everything still changes state —
+     it just arrives instantly instead of animating. */
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+
+    .animate-pulse {
+      animation: none !important;
+      opacity: 1;
+    }
+  }
 }
 
 @layer components {
