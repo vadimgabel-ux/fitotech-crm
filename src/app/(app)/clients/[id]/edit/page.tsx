@@ -5,6 +5,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { ClientForm, type ClientInitial } from '../../ClientForm';
 import { ArchiveButton } from '../../ArchiveButton';
 import { CartridgeBalance } from './CartridgeBalance';
+import { ClientOrders } from './ClientOrders';
 
 export const dynamic = 'force-dynamic';
 
@@ -42,6 +43,7 @@ export default async function EditClientPage({
           <ClientForm initial={initial} />
         </CardBody>
       </Card>
+      <ClientOrders clientId={client.id} />
       <CartridgeBalance clientId={client.id} />
     </div>
   );

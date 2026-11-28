@@ -10,6 +10,7 @@ import { OrderStatusBadge } from '../OrderStatusBadge';
 import { CopyButton } from '../CopyButton';
 import { ShipOrderPanel } from '../ShipOrderPanel';
 import { CancelOrderPanel } from '../CancelOrderPanel';
+import { OrderClientPanel, type ClientOption } from '../OrderClientPanel';
 
 export const dynamic = 'force-dynamic';
 
@@ -57,6 +58,32 @@ export default async function OrderDetailPage({
   });
   if (!order) notFound();
 
+  // Choices for the manual override. Active clients, plus the one this order
+  // already points at even if it has since been archived — otherwise the
+  // picker would silently offer to move the order away from them.
+  const clients: ClientOption[] = await prisma.client.findMany({
+    where: order.clientId
+      ? { OR: [{ active: true }, { id: order.clientId }] }
+      : { active: true },
+    orderBy: { name: 'asc' },
+    take: 500,
+    select: { id: true, name: true, email: true, city: true },
+  });
+
+  // Why this order belongs to nobody. A blank space here reads as a bug, and
+  // the four reasons call for four different answers from the office.
+  const unlinkedReason = order.clientId
+    ? null
+    : !order.customerEmail.trim()
+      ? 'This order carries no e-mail address, so there is nothing to match a person on. Attach it by hand if you know who placed it.'
+      : order.status === 'PENDING'
+        ? 'Not matched yet — a client is found or created the moment Revolut confirms the payment.'
+        : order.status === 'CANCELLED'
+          ? 'A cancelled order is never matched to anybody. Attach it by hand if you need it on a client’s history.'
+          : order.status === 'REFUNDED'
+            ? 'A refunded order is not matched to anybody, because the money went back out.'
+            : 'This paid order is not attached to anyone — it was detached by hand. Attach it to a client below.';
+
   const addressLines = [
     order.customerName,
     order.addressLine1,
@@ -98,14 +125,6 @@ export default async function OrderDetailPage({
         <CardBody>
           <div className="flex flex-wrap items-center gap-3">
             <OrderStatusBadge status={order.status} />
-            {order.client && (
-              <Link
-                href={`/clients/${order.client.id}/edit`}
-                className="text-sm text-brand-700 hover:underline"
-              >
-                {order.client.name} →
-              </Link>
-            )}
           </div>
 
           <ol className="mt-4 space-y-2 sm:flex sm:space-y-0 sm:gap-6">
@@ -177,6 +196,33 @@ export default async function OrderDetailPage({
               </p>
             )}
           </div>
+        </CardBody>
+      </Card>
+
+      {/* ── Client — whose order this is ───────────────────────────────── */}
+      <Card className="mb-5">
+        <CardBody>
+          <SectionLabel>Client</SectionLabel>
+          {order.client ? (
+            <>
+              <Link
+                href={`/clients/${order.client.id}/edit`}
+                className="inline-flex items-center min-h-11 -ml-1 px-1 rounded text-[15px] font-medium text-brand-700 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+              >
+                {order.client.name} →
+              </Link>
+              <p className="text-sm text-neutral-600 max-w-prose">
+                Their whole history — every order, invoice and cartridge — is on their client page.
+              </p>
+            </>
+          ) : (
+            <p className="text-sm text-neutral-600 max-w-prose">{unlinkedReason}</p>
+          )}
+          <OrderClientPanel
+            orderRef={order.ref}
+            clients={clients}
+            current={order.client ? { id: order.client.id, name: order.client.name } : null}
+          />
         </CardBody>
       </Card>
 

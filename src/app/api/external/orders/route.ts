@@ -20,6 +20,13 @@
 // already inside total_cents). We never recompute it — the shop's number is
 // what the customer was charged.
 //
+// When a push leaves the order PAID (or SHIPPED), the order is also matched to
+// a Client by e-mail — see src/lib/order-client.ts, which owns that decision
+// and is shared with the backfill and the manual override so there is only one
+// definition of how a buyer becomes a person. It runs inside the same
+// transaction as the status change and is idempotent, so a retried webhook
+// cannot produce a second client.
+//
 // Before this route existed the site pushed paid orders to /api/external/leads,
 // where they were merged into any open lead with the same e-mail and effectively
 // disappeared. Orders now have their own home; leads stay a sales pipeline.
@@ -29,6 +36,7 @@ import { z } from 'zod';
 import { Prisma, type OrderStatus } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { requireExternalToken } from '@/lib/external-auth';
+import { isPaidStatus, linkOrderToClient } from '@/lib/order-client';
 
 export const runtime = 'nodejs';
 
@@ -236,7 +244,7 @@ export async function POST(req: Request) {
   }));
 
   try {
-    const { id, created, status } = await prisma.$transaction(async (tx) => {
+    const { id, created, status, clientId } = await prisma.$transaction(async (tx) => {
       const existing = await tx.order.findUnique({
         where: { ref },
         select: { id: true, status: true, paidAt: true },
@@ -254,7 +262,17 @@ export async function POST(req: Request) {
           },
           select: { id: true, status: true },
         });
-        return { id: order.id, created: true, status: order.status };
+        // A shop that pushes an order already paid (or a hand-made catch-up
+        // push) arrives here, so the match runs on create as well as on update.
+        const link = isPaidStatus(order.status)
+          ? await linkOrderToClient(tx, { id: order.id })
+          : null;
+        return {
+          id: order.id,
+          created: true,
+          status: order.status,
+          clientId: link?.clientId ?? null,
+        };
       }
 
       // Forward-only status. A retried "pending" must not un-pay the order and
@@ -284,17 +302,40 @@ export async function POST(req: Request) {
         }
       }
 
-      return { id: order.id, created: false, status: order.status };
+      // The status has just settled, so this is the moment the order either
+      // became a purchase or stayed something else. linkOrderToClient does the
+      // deciding (paid-only, e-mail-only) and is idempotent, so a retried
+      // Revolut webhook re-enters it and changes nothing.
+      const link = isPaidStatus(order.status)
+        ? await linkOrderToClient(tx, { id: order.id })
+        : null;
+
+      return {
+        id: order.id,
+        created: false,
+        status: order.status,
+        clientId: link?.clientId ?? null,
+      };
     });
 
-    return NextResponse.json({ ok: true, id, ref, status, created });
+    return NextResponse.json({ ok: true, id, ref, status, created, clientId });
   } catch (e) {
     // Two simultaneous pushes of the same new ref: the loser hits the unique
     // index. Treat it as the update it really is rather than a 500.
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
-      const order = await prisma.order.findUnique({ where: { ref }, select: { id: true, status: true } });
+      const order = await prisma.order.findUnique({
+        where: { ref },
+        select: { id: true, status: true, clientId: true },
+      });
       if (order) {
-        return NextResponse.json({ ok: true, id: order.id, ref, status: order.status, created: false });
+        return NextResponse.json({
+          ok: true,
+          id: order.id,
+          ref,
+          status: order.status,
+          created: false,
+          clientId: order.clientId,
+        });
       }
     }
     console.error('[external/orders] POST failed', e);
