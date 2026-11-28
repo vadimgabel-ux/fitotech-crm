@@ -19,6 +19,9 @@ ENV PORT=3000
 COPY --from=build --chown=app:app /app /app
 USER app
 EXPOSE 3000
-# migrate deploy is a no-op without a migrations dir; db push syncs the schema
-# (additive only — without --accept-data-loss it refuses destructive changes).
-CMD ["sh", "-c", "npx prisma migrate deploy || true; npx prisma db push --skip-generate || true; npm start"]
+# The schema is owned by prisma/migrations since 2026-11-28 (baselined with
+# 0_init, which mirrors what `db push` had built up to then). `db push` is
+# deliberately gone: with a migrations directory present it silently drifts
+# the database away from the recorded history, and the drift only surfaces
+# the next time a migration is applied.
+CMD ["sh", "-c", "npx prisma migrate deploy; npm start"]
