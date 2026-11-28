@@ -1,0 +1,64 @@
+services:
+  crm:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://crm:${DB_PASSWORD}@db:5432/fitotech_crm?schema=public
+      # Node дефолт --max-old-space-size ~500 MB — react-pdf на страницах
+      # 24×80 mm с большим числом Svg-Rect'ов упирался в потолок и падал в
+      # heap OOM (2026-09-02). 900 MB даёт запас в рамках docker limit 1024M.
+      NODE_OPTIONS: --max-old-space-size=900
+    expose:
+      - "3000"
+    networks:
+      - default
+      - fitotech-net
+    # Harden: drop Linux capabilities, prevent privilege escalation, cap resources
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: false
+    tmpfs:
+      - /tmp
+    deploy:
+      resources:
+        limits:
+          cpus: "1.5"
+          memory: 1024M
+    ulimits:
+      nproc: 256
+
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: crm
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: fitotech_crm
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U crm -d fitotech_crm"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+
+volumes:
+  db-data:
+
+networks:
+  fitotech-net:
+    external: true

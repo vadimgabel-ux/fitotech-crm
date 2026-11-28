@@ -1,0 +1,503 @@
+// Fitotech CRM — Prisma schema
+// Money is stored as integer cents. Harvest weights as integer grams (displayed as kg).
+// Sales are per piece (pcs/barquette) — not per kg.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  MANAGER
+}
+
+enum PlantCategory {
+  HERB
+  MICROGREEN
+  OTHER
+}
+
+enum InvoiceStatus {
+  DRAFT
+  SENT
+  PAID
+  OVERDUE
+  CANCELLED
+}
+
+enum CartridgeStatus {
+  STOCK       // produced, sitting in warehouse
+  SOLD        // assigned to a client (invoice issued or manually linked)
+  IN_USE      // FitoTech detected the marker → cycle started
+  COMPLETED   // cycle_reset detected on follow-up — cycle ended
+  EXPIRED     // 60-day shelf life from production exceeded without being used
+  RECALLED    // batch flagged bad — pulled from circulation
+}
+
+// Sales pipeline stage for an inbound/outbound prospect (M60 etc.)
+enum LeadStatus {
+  NEW         // just captured (website form, outreach reply)
+  CONTACTED   // first outreach sent / replied
+  DEMO        // demo unit placed / scheduled
+  WON         // converted — became a paying Client
+  LOST        // not pursuing
+}
+
+// Which buyer segment a lead belongs to (drives messaging / priority)
+enum LeadSegment {
+  HOTEL
+  FINE_DINING
+  WELLNESS
+  INSTITUTIONAL
+  RETAIL
+  OTHER
+}
+
+model User {
+  id              String    @id @default(cuid())
+  email           String    @unique
+  name            String
+  passwordHash    String
+  role            Role      @default(MANAGER)
+  active          Boolean   @default(true)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  harvests        HarvestRecord[]
+  createdInvoices Invoice[]       @relation("InvoiceCreatedBy")
+  measurements    Measurement[]
+  cartridgeBatches CartridgeBatch[] @relation("BatchCreatedBy")
+  lastPrintedBatches CartridgeBatch[] @relation("BatchLastPrintedBy")
+  sentTouches     LeadTouch[]     @relation("TouchSentBy")
+}
+
+// Production-side modules (M01..M27 main, E01..E02 experimental)
+model GrowModule {
+  id          String   @id @default(cuid())
+  code        String   @unique  // "M01", "E02"
+  name        String?
+  experimental Boolean  @default(false)
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  shelves      Shelf[]
+  harvests     HarvestRecord[]
+  measurements Measurement[]
+}
+
+// Shelves 1..6 inside each module
+model Shelf {
+  id          String     @id @default(cuid())
+  moduleId    String
+  module      GrowModule @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  number      Int        // 1..6
+  active      Boolean    @default(true)
+  createdAt   DateTime   @default(now())
+
+  harvests    HarvestRecord[]
+
+  @@unique([moduleId, number])
+}
+
+// The crop variety — e.g. "Basilic", "Radis Red Rambo", "Pois BlueTooth"
+model PlantType {
+  id        String         @id @default(cuid())
+  name      String         @unique
+  category  PlantCategory
+  active    Boolean        @default(true)
+  createdAt DateTime       @default(now())
+
+  // Двухбуквенный префикс для человекочитаемого кода картриджа (Code128).
+  // Появился при переходе с ArUco на штрих-код: код картриджа = prefix +
+  // "-" + 3 цифры серии (например "RG-042"). Nullable потому что старые
+  // типы могут ещё жить без префикса до backfill, но для новых обязателен.
+  codePrefix String? @unique @db.VarChar(2)
+
+  harvests  HarvestRecord[]
+  products  Product[]
+  cartridgeBatches CartridgeBatch[]
+  cartridges       Cartridge[]
+}
+
+// Sellable SKU — e.g. "Basil 20gr", "basilic barquette", "Micro Radis Daikon"
+model Product {
+  id                  String    @id @default(cuid())
+  name                String    @unique          // as printed on invoice
+  sku                 String?   @unique
+  plantTypeId         String?
+  plantType           PlantType? @relation(fields: [plantTypeId], references: [id])
+  packageWeightGrams  Int?                        // e.g. 20 for "20gr" packs
+  unit                String    @default("pcs")   // unit shown on invoice line
+  defaultPriceCents   Int
+  defaultVatRate      Decimal   @db.Decimal(4, 2) @default(3.00)
+  active              Boolean   @default(true)
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  invoiceItems        InvoiceItem[]
+}
+
+model HarvestRecord {
+  id           String     @id @default(cuid())
+  moduleId     String
+  module       GrowModule @relation(fields: [moduleId], references: [id])
+  shelfId      String
+  shelf        Shelf      @relation(fields: [shelfId], references: [id])
+  plantTypeId  String
+  plantType    PlantType  @relation(fields: [plantTypeId], references: [id])
+  weightGrams  Int
+  harvestedAt  DateTime
+  userId       String
+  user         User       @relation(fields: [userId], references: [id])
+  photoUrl     String?
+  notes        String?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@index([harvestedAt])
+  @@index([moduleId, shelfId])
+  @@index([plantTypeId])
+}
+
+model Client {
+  id          String   @id @default(cuid())
+  name        String
+  email       String?
+  phone       String?
+  vatNumber   String?
+  street      String?
+  city        String?
+  postalCode  String?
+  country     String   @default("Luxembourg")
+  notes       String?
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  invoices    Invoice[]
+  cartridges  Cartridge[]
+  convertedLeads Lead[]   @relation("LeadConvertedClient")
+
+  @@index([name])
+}
+
+model Invoice {
+  id            String        @id @default(cuid())
+  number        String        @unique                  // "FT-464"
+  sequence      Int           @unique                  // 464
+  clientId      String
+  client        Client        @relation(fields: [clientId], references: [id])
+  issuedAt      DateTime      @default(now())
+  dueAt         DateTime?
+  status        InvoiceStatus @default(DRAFT)
+  subtotalCents Int           @default(0)
+  vatCents      Int           @default(0)
+  totalCents    Int           @default(0)
+  notes         String?
+  sentAt        DateTime?
+  paidAt        DateTime?
+  createdById   String
+  createdBy     User          @relation("InvoiceCreatedBy", fields: [createdById], references: [id])
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  items         InvoiceItem[]
+
+  @@index([status])
+  @@index([clientId])
+  @@index([issuedAt])
+}
+
+model InvoiceItem {
+  id             String   @id @default(cuid())
+  invoiceId      String
+  invoice        Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  productId      String?
+  product        Product? @relation(fields: [productId], references: [id])
+  description    String                // snapshot of product name — must not change if product renamed later
+  quantity       Int                   // pieces
+  unit           String   @default("pcs")
+  unitPriceCents Int
+  vatRate        Decimal  @db.Decimal(4, 2)
+  subtotalCents  Int
+  vatCents       Int
+  totalCents     Int
+  position       Int      @default(0)
+
+  cartridges     Cartridge[]
+}
+
+// Water parameter reading (PH / PPM) for a module, taken 1-2× per week.
+model Measurement {
+  id         String     @id @default(cuid())
+  moduleId   String
+  module     GrowModule @relation(fields: [moduleId], references: [id])
+  ph         Decimal?   @db.Decimal(4, 2)
+  ppm        Int?
+  measuredAt DateTime
+  notes      String?
+  userId     String
+  user       User       @relation(fields: [userId], references: [id])
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+
+  @@index([measuredAt])
+  @@index([moduleId])
+}
+
+// ─────────────────────────────────────────────────────────────────────
+// Cartridges — physical microgreen kits with ArUco markers
+// ─────────────────────────────────────────────────────────────────────
+
+// A production batch: N physical cartridges of the same plant type, made
+// in one session. Generates ArUco IDs sequentially and emits a printable
+// PDF sheet with stickers.
+model CartridgeBatch {
+  id           String      @id @default(cuid())
+  code         String      @unique               // "B-2026-W19-001"
+  plantTypeId  String
+  plantType    PlantType   @relation(fields: [plantTypeId], references: [id])
+  totalCount   Int
+  producedAt   DateTime    @default(now())
+  notes        String?
+  createdById  String
+  createdBy    User        @relation("BatchCreatedBy", fields: [createdById], references: [id])
+
+  // Print tracking — added 2026-07-24 after duplicate physical stickers surfaced
+  // on M30-1/M30-2 (colleagues had reprinted an old batch PDF and stuck a fresh
+  // set on a second cartridge; the CRM cannot track two physical cartridges
+  // sharing one (arucoIdL, arucoIdR) pair). Every fetch of stickers.pdf or
+  // stickers.png bumps printCount; the batch page shows a warning banner past
+  // the first print so the operator can confirm the reprint is intentional
+  // (e.g. lost sheet) and not a mistake.
+  printCount        Int       @default(0)
+  firstPrintedAt    DateTime?
+  lastPrintedAt     DateTime?
+  lastPrintedById   String?
+  lastPrintedBy     User?     @relation("BatchLastPrintedBy", fields: [lastPrintedById], references: [id])
+
+  cartridges   Cartridge[]
+
+  @@index([producedAt])
+  @@index([plantTypeId])
+}
+
+// Single cartridge instance — one physical microgreen tray with one ArUco
+// sticker. Lives through STOCK → SOLD → IN_USE → COMPLETED → (EXPIRED if not used in 60 days).
+//
+// Each sticker has TWO ArUco markers (composite pair) — gives 1M unique
+// combinations from a single DICT_4X4_1000 dictionary, vs 1000 with a
+// single marker. The pair is read together by CV; (arucoIdL, arucoIdR)
+// uniquely identifies an active cartridge.
+model Cartridge {
+  id              String           @id @default(cuid())
+  arucoIdL        Int              // left marker on the strip (0..999)
+  arucoIdR        Int              // right marker on the strip (0..999)
+
+  // Человекочитаемый Code128 картриджа (например "RG-042"). Format:
+  // [PlantType.codePrefix]-[3digit serial per crop]. Uniqueness глобальная.
+  // Nullable потому что переход постепенный: старые картриджи живут по
+  // паре ArUco, новые печатаются со штрих-кодом. См. миграцию 2026-08.
+  code            String?          @unique
+  batchId         String
+  batch           CartridgeBatch   @relation(fields: [batchId], references: [id])
+  plantTypeId     String
+  plantType       PlantType        @relation(fields: [plantTypeId], references: [id])
+  status          CartridgeStatus  @default(STOCK)
+
+  // 60-day expiry from production (auto-EXPIRED if still STOCK/SOLD past this date)
+  expiresAt       DateTime
+
+  // Sale tracking
+  soldToClientId  String?
+  soldToClient    Client?          @relation(fields: [soldToClientId], references: [id])
+  soldAt          DateTime?
+  invoiceItemId   String?
+  invoiceItem     InvoiceItem?     @relation(fields: [invoiceItemId], references: [id])
+
+  // FitoTech detection (cross-system reference — devices.id from FitoTech SQLite)
+  // firstSeenDeviceName is the human-readable label (e.g. "M60-1") snapshot at
+  // detection time. Stored in CRM so the journal can render device labels
+  // without a cross-service query — fitotech is the only source of truth for
+  // device.name and we don't want to call it on every page load.
+  firstSeenAt         DateTime?
+  firstSeenDeviceId   Int?
+  firstSeenDeviceName String?
+  firstSeenSlot       Int?
+  completedAt         DateTime?
+
+  // Experiment journal.
+  // - experimentNotes: free-form lab-notebook text, editable from cycle start
+  //   (IN_USE) and after (COMPLETED). Operator records starting conditions
+  //   like planting weight, fertilizer use, glue concentration, then keeps
+  //   appending observations as the cycle runs.
+  // - closingComment / harvestGrams / closingPhoto*: end-of-run summary,
+  //   editable only when status=COMPLETED. closingPhotoUrl is a fitotech.lu/photos/...
+  //   URL pasted from the feed; closingPhotoData is fetched server-side and
+  //   persisted in Postgres (fitotech.lu deletes originals after 30 days).
+  experimentNotes   String?
+  closingComment    String?
+  harvestGrams      Float?
+  closingPhotoUrl   String?
+  closingPhotoData  Bytes?
+
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  @@unique([arucoIdL, arucoIdR])   // pair uniqueness — same L can recur with different R
+  @@index([status])
+  @@index([soldToClientId])
+  @@index([batchId])
+  @@index([expiresAt])
+}
+
+// Singleton row (id = 1) with company info + running invoice counter.
+model CompanySettings {
+  id                  Int      @id @default(1)
+  name                String                                         // "Fitotech SARL"
+  addressLine1        String
+  addressLine2        String?
+  city                String?
+  postalCode          String?
+  country             String   @default("Luxembourg")
+  vatNumber           String?
+  rcsNumber           String?
+  iban                String?
+  bic                 String?
+  email               String
+  phone               String?
+  website             String?
+  invoicePrefix       String   @default("FT-")
+  invoiceNextSequence Int      @default(1)                           // next invoice seq number to issue
+  defaultVatRate      Decimal  @db.Decimal(4, 2) @default(3.00)
+  defaultPaymentDays  Int      @default(30)
+  invoiceFooter       String?
+  logoUrl             String?
+  updatedAt           DateTime @updatedAt
+}
+
+// ─────────────────────────────────────────────────────────────────────
+// Leads — sales pipeline for prospects (M60 etc.), fed by the website
+// order/demo forms and by outreach. A Lead can be converted into a Client.
+// ─────────────────────────────────────────────────────────────────────
+model Lead {
+  id                  String       @id @default(cuid())
+  name                String
+  email               String?
+  phone               String?
+  venue               String?      // company / venue name
+  segment             LeadSegment  @default(OTHER)
+  city                String?
+  country             String?
+  language            String       @default("en")  // en | de | fr
+  source              String?      // e.g. "Website order modal", "M60 Hotels — demo", "Outreach"
+  product             String?      // raw data-order context from the site
+  status              LeadStatus   @default(NEW)
+  autopilot           Boolean      @default(false)  // if true, cron auto-sends due EMAIL touches
+  linkedinUrl         String?      // decision-maker's LinkedIn profile (or a people-search URL)
+  linkedinAccepted    Boolean      @default(false)  // true once the connection request was accepted
+  linkedinAcceptedAt  DateTime?
+  instagramHandle     String?      // e.g. "@renemathieuchef" or "renemathieuchef"
+  isAmbassador        Boolean      @default(false)  // top chef invited as ambassador (bespoke pitch)
+  notes               String?
+
+  convertedToClientId String?
+  convertedToClient   Client?      @relation("LeadConvertedClient", fields: [convertedToClientId], references: [id], onDelete: SetNull)
+
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
+
+  touches             LeadTouch[]
+  tasks               Task[]
+
+  @@index([status])
+  @@index([segment])
+  @@index([createdAt])
+  @@index([email])
+}
+
+enum TouchKind {
+  COLD_1
+  FOLLOWUP_2
+  FOLLOWUP_3
+  LI_CONNECT
+  LI_DM_1
+  LI_DM_2
+  IG_DM_1
+  IG_DM_2
+  WA_MSG_1
+  WA_MSG_2
+  AMBASSADOR
+  OTHER
+}
+
+enum TouchStatus {
+  PLANNED
+  SENT
+  SKIPPED
+}
+
+// One outreach email (touch) for a Lead — drafted, scheduled, then sent from the dashboard.
+model LeadTouch {
+  id           String      @id @default(cuid())
+  leadId       String
+  lead         Lead        @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  kind         TouchKind   @default(COLD_1)
+  channel      String      @default("email")
+  subject      String
+  body         String
+  scheduledFor DateTime?
+  status       TouchStatus @default(PLANNED)
+  sentAt       DateTime?
+  sentById     String?
+  sentBy       User?       @relation("TouchSentBy", fields: [sentById], references: [id])
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  @@index([leadId])
+  @@index([status])
+  @@index([scheduledFor])
+}
+
+// Every inbound email examined by the process-inbox poller is recorded here by its
+// RFC Message-ID, so a message is acted on exactly once even though the poller re-scans
+// the last few days of INBOX each run (it never marks mail \Seen — Vadim still sees real
+// replies unread in Gmail). kind ∈ BOUNCE_HARD | BOUNCE_SOFT | STOP | REPLY | IGNORE.
+model InboundMessage {
+  id          String   @id @default(cuid())
+  messageId   String   @unique      // RFC 5322 Message-ID header of the inbound mail
+  kind        String                 // classification + action taken
+  fromAddr    String?
+  subject     String?
+  leadId      String?                // lead this mail was matched to (loose ref — no FK/cascade)
+  processedAt DateTime @default(now())
+
+  @@index([processedAt])
+  @@index([leadId])
+}
+
+// A lightweight planner task / reminder. May be tied to a Lead (follow up, call,
+// prep a sample) or standalone (e.g. "pull Horeca Expo exhibitor list in October").
+// Surfaced alongside due LeadTouches in the Marketing agenda + calendar.
+model Task {
+  id          String    @id @default(cuid())
+  title       String
+  notes       String?
+  dueAt       DateTime?                  // when to do it — drives agenda/calendar placement (null = no fixed date)
+  done        Boolean   @default(false)
+  doneAt      DateTime?
+  channel     String?                    // optional tag/icon: email | linkedin | instagram | whatsapp | call | visit | other
+  leadId      String?
+  lead        Lead?     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  createdById String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([done, dueAt])
+  @@index([leadId])
+}

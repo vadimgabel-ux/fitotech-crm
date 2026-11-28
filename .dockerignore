@@ -1,0 +1,15 @@
+node_modules
+.next
+.git
+.env
+.env.local
+.env.production
+*.log
+.DS_Store
+.vscode
+.idea
+coverage
+.turbo
+docker-compose.dev.yml
+deploy.sh
+README.md

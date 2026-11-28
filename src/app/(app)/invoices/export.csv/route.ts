@@ -1,0 +1,61 @@
+import { prisma } from '@/lib/prisma';
+import { auth } from '@/auth';
+import { effectiveStatus } from '@/lib/invoice-status';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+function csvField(v: string | number | null | undefined): string {
+  if (v === null || v === undefined) return '';
+  const s = String(v);
+  if (/[",\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+  return s;
+}
+
+export async function GET() {
+  const session = await auth();
+  if (!session?.user) return new Response('Unauthorized', { status: 401 });
+
+  const invoices = await prisma.invoice.findMany({
+    orderBy: [{ sequence: 'desc' }],
+    include: { client: { select: { name: true, vatNumber: true } } },
+  });
+
+  const rows: (string | number | null)[][] = [
+    [
+      'Number',
+      'Status',
+      'Issued',
+      'Due',
+      'Client',
+      'Client VAT',
+      'Subtotal EUR',
+      'VAT EUR',
+      'Total EUR',
+      'Paid',
+    ],
+    ...invoices.map((i) => [
+      i.number,
+      effectiveStatus(i),
+      i.issuedAt.toISOString().slice(0, 10),
+      i.dueAt ? i.dueAt.toISOString().slice(0, 10) : '',
+      i.client.name,
+      i.client.vatNumber ?? '',
+      (i.subtotalCents / 100).toFixed(2),
+      (i.vatCents / 100).toFixed(2),
+      (i.totalCents / 100).toFixed(2),
+      i.paidAt ? i.paidAt.toISOString().slice(0, 10) : '',
+    ]),
+  ];
+
+  const csv = '\uFEFF' + rows.map((r) => r.map(csvField).join(',')).join('\n');
+  const today = new Date().toISOString().slice(0, 10);
+
+  return new Response(csv, {
+    headers: {
+      'Content-Type': 'text/csv; charset=utf-8',
+      'Content-Disposition': `attachment; filename="fitotech-invoices-${today}.csv"`,
+      'Cache-Control': 'private, no-store',
+    },
+  });
+}

@@ -1,0 +1,33 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply font-sans text-gray-900 antialiased bg-white;
+  }
+}
+
+@layer components {
+  .glass {
+    @apply bg-white/70 backdrop-blur-xl border border-white/20 shadow-lg;
+  }
+
+  .gradient-text {
+    @apply bg-clip-text text-transparent bg-gradient-to-r from-brand-600 to-emerald-500;
+  }
+
+  .brand-gradient {
+    @apply bg-gradient-to-r from-brand-600 to-emerald-500;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}
