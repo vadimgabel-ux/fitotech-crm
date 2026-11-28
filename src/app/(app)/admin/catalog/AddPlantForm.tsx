@@ -10,16 +10,28 @@ export function AddPlantForm() {
   const [error, action, pending] = useActionState(createPlant, null);
   return (
     <form action={action} className="flex flex-wrap gap-2 items-start">
-      <Input name="name" placeholder="Name (e.g. Roquette)" required className="flex-1 min-w-[160px]" />
-      <Select name="category" defaultValue="HERB" className="w-40">
+      <label htmlFor="plant-name" className="sr-only">
+        Plant name
+      </label>
+      <Input id="plant-name" name="name" placeholder="Name (e.g. Roquette)" required className="flex-1 min-w-[160px]" />
+      <label htmlFor="plant-category" className="sr-only">
+        Category
+      </label>
+      <Select id="plant-category" name="category" defaultValue="HERB" className="w-40">
         <option value="HERB">Herb</option>
         <option value="MICROGREEN">Microgreen</option>
         <option value="OTHER">Other</option>
       </Select>
       <Button type="submit" size="md" disabled={pending}>
-        {pending ? '…' : '+ Add'}
+        {pending ? 'Adding…' : 'Add plant'}
       </Button>
-      {error && <div className="text-xs text-red-600 w-full">{error}</div>}
+      <p aria-live="assertive" className="w-full">
+        {error && (
+          <span role="alert" className="block text-sm text-red-700 max-w-prose">
+            {error}
+          </span>
+        )}
+      </p>
     </form>
   );
 }

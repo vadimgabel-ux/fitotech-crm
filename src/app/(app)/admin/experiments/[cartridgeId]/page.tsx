@@ -71,7 +71,7 @@ export default async function ExperimentEditPage({
               <dd className="mt-0.5">
                 {c.firstSeenDeviceName ?? (c.firstSeenDeviceId != null ? `#${c.firstSeenDeviceId}` : '—')}
                 {c.firstSeenSlot != null && (
-                  <span className="block text-[10px] text-gray-400 uppercase">slot {c.firstSeenSlot}</span>
+                  <span className="block text-xs text-gray-500 uppercase">slot {c.firstSeenSlot}</span>
                 )}
               </dd>
             </div>
@@ -79,7 +79,7 @@ export default async function ExperimentEditPage({
               <dt className="text-xs uppercase tracking-wide text-gray-500 font-semibold">Planted</dt>
               <dd className="mt-0.5">
                 {fmtDate(plantedAt)}
-                <span className="block text-[10px] text-gray-400">{plantedSource}</span>
+                <span className="block text-xs text-gray-500">{plantedSource}</span>
               </dd>
             </div>
             <div>
@@ -91,7 +91,7 @@ export default async function ExperimentEditPage({
               <dd className="mt-0.5">
                 <Link
                   href={`/admin/cartridges/batch/${c.batch.id}`}
-                  className="text-brand-600 hover:underline font-mono text-xs"
+                  className="text-brand-700 hover:underline font-mono text-xs"
                 >
                   {c.batch.code}
                 </Link>
@@ -177,7 +177,7 @@ export default async function ExperimentEditPage({
                 A URL is saved but no stored copy exists yet — the fitotech.lu
                 original may already be gone (photos are deleted after 30 days).
                 Re-saving below will attempt to fetch it again.
-                <div className="mt-1 break-all font-mono text-[11px] opacity-80">
+                <div className="mt-1 break-all font-mono text-xs opacity-80">
                   {c.closingPhotoUrl}
                 </div>
               </div>

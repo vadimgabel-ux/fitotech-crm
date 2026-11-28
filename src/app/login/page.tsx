@@ -19,7 +19,7 @@ export default function LoginPage() {
             priority
           />
           <h1 className="font-display text-3xl font-bold text-gray-900">
-            <span className="gradient-text">Fitotech</span> CRM
+            <span className="text-brand-800">Fitotech</span> CRM
           </h1>
           <p className="text-sm text-gray-500 mt-2">Sign in to continue</p>
         </div>

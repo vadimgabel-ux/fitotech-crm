@@ -12,6 +12,8 @@ import { SendTouchButton } from './SendTouchButton';
 import { ComposeBox } from './ComposeBox';
 import { AddTaskForm } from '../../marketing/AddTaskForm';
 import { TaskRow } from '../../marketing/AgendaRow';
+import { SubmitButton } from '@/components/ui/SubmitButton';
+import { SkipTouchButton } from '../SkipTouchButton';
 
 export const dynamic = 'force-dynamic';
 
@@ -65,7 +67,7 @@ export default async function LeadDetailPage({ params }: { params: Promise<{ id:
       <PageHeader
         title={lead.venue || lead.name}
         subtitle={[lead.segment.replace('_', ' '), lead.city, lead.language?.toUpperCase()].filter(Boolean).join(' · ')}
-        actions={<Link href="/leads" className="text-sm text-neutral-500 hover:text-brand-700">← All leads</Link>}
+        actions={<Link href="/leads" className="inline-flex items-center min-h-11 px-2 rounded text-sm text-neutral-600 hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500">← All leads</Link>}
       />
 
       {/* Lead summary + inline editor */}
@@ -79,8 +81,9 @@ export default async function LeadDetailPage({ params }: { params: Promise<{ id:
             <button
               type="submit"
               title="When on, cron sends this lead's due emails automatically"
-              className={cn('inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-xs font-medium border',
-                lead.autopilot ? 'bg-brand-50 border-brand-300 text-brand-800' : 'bg-white border-gray-200 text-gray-500 hover:border-brand-300')}
+              aria-pressed={lead.autopilot}
+              className={cn('inline-flex items-center gap-1.5 min-h-11 px-4 rounded-full text-sm font-medium border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2',
+                lead.autopilot ? 'bg-brand-50 border-brand-300 text-brand-800' : 'bg-white border-gray-200 text-gray-700 hover:border-brand-300')}
             >
               <span className={cn('w-2 h-2 rounded-full', lead.autopilot ? 'bg-brand-500' : 'bg-gray-300')} />
               Autopilot {lead.autopilot ? 'on' : 'off'}
@@ -93,8 +96,9 @@ export default async function LeadDetailPage({ params }: { params: Promise<{ id:
               <button
                 type="submit"
                 title="Toggle once the LinkedIn connection request has been accepted"
-                className={cn('inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-xs font-medium border',
-                  lead.linkedinAccepted ? 'bg-[#0a66c2]/10 border-[#0a66c2]/40 text-[#0a66c2]' : 'bg-white border-gray-200 text-gray-500 hover:border-[#0a66c2]')}
+                aria-pressed={lead.linkedinAccepted}
+                className={cn('inline-flex items-center gap-1.5 min-h-11 px-4 rounded-full text-sm font-medium border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2',
+                  lead.linkedinAccepted ? 'bg-[#0a66c2]/10 border-[#0a66c2]/40 text-[#0a66c2]' : 'bg-white border-gray-200 text-gray-700 hover:border-[#0a66c2]')}
               >
                 <span className={cn('w-2 h-2 rounded-full', lead.linkedinAccepted ? 'bg-[#0a66c2]' : 'bg-gray-300')} />
                 LinkedIn {lead.linkedinAccepted ? 'accepted' : 'awaiting'}
@@ -107,43 +111,46 @@ export default async function LeadDetailPage({ params }: { params: Promise<{ id:
             <button
               type="submit"
               title="Mark this lead as a Chef Ambassador candidate (bespoke pitch)"
-              className={cn('inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-xs font-medium border',
-                lead.isAmbassador ? 'bg-amber-50 border-amber-300 text-amber-800' : 'bg-white border-gray-200 text-gray-500 hover:border-amber-300')}
+              aria-pressed={lead.isAmbassador}
+              className={cn('inline-flex items-center gap-1.5 min-h-11 px-4 rounded-full text-sm font-medium border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2',
+                lead.isAmbassador ? 'bg-amber-50 border-amber-300 text-amber-800' : 'bg-white border-gray-200 text-gray-700 hover:border-amber-300')}
             >
-              <span>⭐</span> Ambassador {lead.isAmbassador ? 'on' : 'off'}
+              <span aria-hidden="true">⭐</span> Ambassador {lead.isAmbassador ? 'on' : 'off'}
             </button>
           </form>
           {lead.convertedToClientId ? (
-            <Link href={`/clients/${lead.convertedToClientId}/edit`} className="text-xs text-brand-700 hover:underline">View client →</Link>
+            <Link href={`/clients/${lead.convertedToClientId}/edit`} className="inline-flex items-center min-h-11 px-2 rounded text-sm text-brand-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500">View client →</Link>
           ) : (
             <form action={convertLeadToClient}>
               <input type="hidden" name="id" value={lead.id} />
-              <button type="submit" className="text-xs px-3 h-8 rounded-full border border-gray-200 text-gray-700 hover:border-brand-400 hover:text-brand-700">→ Convert to client</button>
+              <SubmitButton variant="secondary" pendingLabel="Converting…">
+                Convert to client
+              </SubmitButton>
             </form>
           )}
         </div>
 
         <form action={updateLead} className="grid sm:grid-cols-2 gap-3">
           <input type="hidden" name="id" value={lead.id} />
-          <label className="text-xs text-neutral-500">Contact name
-            <input name="name" defaultValue={lead.name} className="mt-1 w-full h-9 px-3 rounded-lg border border-neutral-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" /></label>
-          <label className="text-xs text-neutral-500">Venue
-            <input name="venue" defaultValue={lead.venue ?? ''} className="mt-1 w-full h-9 px-3 rounded-lg border border-neutral-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" /></label>
-          <label className="text-xs text-neutral-500">Email
-            <input name="email" defaultValue={lead.email ?? ''} placeholder="name@domain.com" className="mt-1 w-full h-9 px-3 rounded-lg border border-neutral-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" /></label>
-          <label className="text-xs text-neutral-500">Phone
-            <input name="phone" defaultValue={lead.phone ?? ''} className="mt-1 w-full h-9 px-3 rounded-lg border border-neutral-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" /></label>
-          <label className="text-xs text-neutral-500">City
-            <input name="city" defaultValue={lead.city ?? ''} className="mt-1 w-full h-9 px-3 rounded-lg border border-neutral-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" /></label>
+          <label className="text-sm text-neutral-700">Contact name
+            <input name="name" defaultValue={lead.name} className="mt-1 w-full h-11 px-3 rounded-lg border border-neutral-300 text-[15px] placeholder:text-neutral-500 focus:border-brand-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500" /></label>
+          <label className="text-sm text-neutral-700">Venue
+            <input name="venue" defaultValue={lead.venue ?? ''} className="mt-1 w-full h-11 px-3 rounded-lg border border-neutral-300 text-[15px] placeholder:text-neutral-500 focus:border-brand-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500" /></label>
+          <label className="text-sm text-neutral-700">Email
+            <input name="email" defaultValue={lead.email ?? ''} placeholder="name@domain.com" className="mt-1 w-full h-11 px-3 rounded-lg border border-neutral-300 text-[15px] placeholder:text-neutral-500 focus:border-brand-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500" /></label>
+          <label className="text-sm text-neutral-700">Phone
+            <input name="phone" defaultValue={lead.phone ?? ''} className="mt-1 w-full h-11 px-3 rounded-lg border border-neutral-300 text-[15px] placeholder:text-neutral-500 focus:border-brand-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500" /></label>
+          <label className="text-sm text-neutral-700">City
+            <input name="city" defaultValue={lead.city ?? ''} className="mt-1 w-full h-11 px-3 rounded-lg border border-neutral-300 text-[15px] placeholder:text-neutral-500 focus:border-brand-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500" /></label>
           <label className="text-xs text-neutral-500 sm:col-span-2">LinkedIn profile / search URL
-            <input name="linkedinUrl" defaultValue={lead.linkedinUrl ?? ''} placeholder="https://www.linkedin.com/in/…" className="mt-1 w-full h-9 px-3 rounded-lg border border-neutral-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" /></label>
+            <input name="linkedinUrl" defaultValue={lead.linkedinUrl ?? ''} placeholder="https://www.linkedin.com/in/…" className="mt-1 w-full h-11 px-3 rounded-lg border border-neutral-300 text-[15px] placeholder:text-neutral-500 focus:border-brand-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500" /></label>
           <label className="text-xs text-neutral-500 sm:col-span-2">Instagram handle
-            <input name="instagramHandle" defaultValue={lead.instagramHandle ?? ''} placeholder="@chefname or chefname" className="mt-1 w-full h-9 px-3 rounded-lg border border-neutral-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" /></label>
+            <input name="instagramHandle" defaultValue={lead.instagramHandle ?? ''} placeholder="@chefname or chefname" className="mt-1 w-full h-11 px-3 rounded-lg border border-neutral-300 text-[15px] placeholder:text-neutral-500 focus:border-brand-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500" /></label>
           <label className="text-xs text-neutral-500 sm:col-span-2">Notes
             <textarea name="notes" defaultValue={lead.notes ?? ''} rows={2} className="mt-1 w-full px-3 py-2 rounded-lg border border-neutral-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" /></label>
           <div className="sm:col-span-2 flex flex-wrap items-center gap-3">
-            <button type="submit" className="inline-flex items-center h-9 px-4 rounded-full text-sm font-medium text-gray-700 border border-gray-200 hover:border-brand-400 hover:text-brand-700">Save contact</button>
-            <span className="text-xs text-neutral-400">{lead.source}{!lead.email && ' · add an email to enable sending & autopilot'}</span>
+            <SubmitButton variant="secondary" pendingLabel="Saving…">Save contact</SubmitButton>
+            <span className="text-xs text-neutral-600">{lead.source}{!lead.email && ' · add an email to enable sending & autopilot'}</span>
           </div>
         </form>
       </Card>
@@ -184,9 +191,9 @@ export default async function LeadDetailPage({ params }: { params: Promise<{ id:
               <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                 <div className="flex items-center gap-2">
                   <span className="font-semibold text-gray-900">{KIND_LABEL[t.kind]}</span>
-                  <span className={cn('inline-flex px-2 py-0.5 rounded-full text-[11px] font-medium uppercase tracking-wide', TOUCH_CLASS[t.status])}>{t.status}</span>
+                  <span className={cn('inline-flex px-2 py-0.5 rounded-full text-xs font-medium uppercase tracking-wide', TOUCH_CLASS[t.status])}>{t.status}</span>
                 </div>
-                <div className="text-xs text-neutral-500">
+                <div className="text-sm text-neutral-700">
                   {t.status === 'SENT'
                     ? <>Sent {fmt(t.sentAt)}{t.sentBy?.name ? ` · ${t.sentBy.name}` : ''}</>
                     : t.scheduledFor ? <>Scheduled {fmt(t.scheduledFor)}</> : null}
@@ -196,37 +203,40 @@ export default async function LeadDetailPage({ params }: { params: Promise<{ id:
                 <>
                   <form action={updateTouch} className="space-y-2 mb-3">
                     <input type="hidden" name="id" value={t.id} />
-                    <input name="subject" defaultValue={t.subject} className="w-full px-3 py-2 rounded-lg border border-neutral-300 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-brand-500" />
-                    <textarea name="body" defaultValue={t.body} rows={12} className="w-full px-3 py-2 rounded-lg border border-neutral-300 text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                    <label htmlFor={`touch-subject-${t.id}`} className="sr-only">Subject</label>
+                    <input id={`touch-subject-${t.id}`} name="subject" defaultValue={t.subject} className="w-full min-h-11 px-3 py-2 rounded-lg border border-neutral-300 text-[15px] font-medium focus:border-brand-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500" />
+                    <label htmlFor={`touch-body-${t.id}`} className="sr-only">Message</label>
+                    <textarea id={`touch-body-${t.id}`} name="body" defaultValue={t.body} rows={12} className="w-full px-3 py-2 rounded-lg border border-neutral-300 text-[15px] leading-relaxed focus:border-brand-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500" />
                     <div className="flex flex-wrap items-center gap-2">
-                      <input type="datetime-local" name="scheduledFor" className="h-9 px-2 rounded-lg border border-neutral-300 text-xs" />
-                      <button type="submit" className="inline-flex items-center h-9 px-4 rounded-full text-sm font-medium text-gray-700 border border-gray-200 hover:border-brand-400 hover:text-brand-700">Save draft</button>
-                      <span className="text-xs text-neutral-400">Save before sending. Empty date = keep {fmt(t.scheduledFor) ?? 'unscheduled'}.</span>
+                      <label htmlFor={`touch-when-${t.id}`} className="sr-only">Send at</label>
+                      <input id={`touch-when-${t.id}`} type="datetime-local" name="scheduledFor" className="h-11 px-3 rounded-lg border border-neutral-300 text-sm focus:border-brand-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500" />
+                      <SubmitButton variant="secondary" pendingLabel="Saving…">Save draft</SubmitButton>
+                      <span className="text-xs text-neutral-600 max-w-prose">Save before sending. An empty date keeps {fmt(t.scheduledFor) ?? 'it unscheduled'}.</span>
                     </div>
                   </form>
                   {t.channel === 'linkedin' ? (
                     <div className="flex flex-wrap items-center gap-2">
                       {lead.linkedinUrl
-                        ? <a href={lead.linkedinUrl} target="_blank" rel="noreferrer" className="inline-flex items-center h-9 px-4 rounded-full text-sm font-semibold text-white bg-[#0a66c2] hover:opacity-90">Open LinkedIn →</a>
+                        ? <a href={lead.linkedinUrl} target="_blank" rel="noreferrer" className="inline-flex items-center min-h-11 px-4 rounded-full text-sm font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 bg-[#0a66c2] hover:opacity-90">Open LinkedIn →</a>
                         : <span className="text-xs text-amber-700">Add a LinkedIn URL above to open the profile.</span>}
-                      <form action={markTouchSent}><input type="hidden" name="id" value={t.id} /><button type="submit" className="inline-flex items-center h-9 px-4 rounded-full text-sm font-medium text-gray-700 border border-gray-200 hover:border-brand-400 hover:text-brand-700">Mark as sent</button></form>
-                      <form action={skipTouch}><input type="hidden" name="id" value={t.id} /><button type="submit" className="text-xs text-neutral-400 hover:text-neutral-600">skip</button></form>
+                      <form action={markTouchSent}><input type="hidden" name="id" value={t.id} /><SubmitButton variant="secondary" pendingLabel="Saving…">Mark as sent</SubmitButton></form>
+                      <form action={skipTouch}><input type="hidden" name="id" value={t.id} /><SkipTouchButton /></form>
                     </div>
                   ) : t.channel === 'instagram' ? (
                     <div className="flex flex-wrap items-center gap-2">
                       {lead.instagramHandle
-                        ? <a href={`https://www.instagram.com/${lead.instagramHandle.replace(/^@/, '')}/`} target="_blank" rel="noreferrer" className="inline-flex items-center h-9 px-4 rounded-full text-sm font-semibold text-white bg-gradient-to-br from-purple-600 via-pink-500 to-orange-400 hover:opacity-90">Open Instagram →</a>
+                        ? <a href={`https://www.instagram.com/${lead.instagramHandle.replace(/^@/, '')}/`} target="_blank" rel="noreferrer" className="inline-flex items-center min-h-11 px-4 rounded-full text-sm font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 bg-gradient-to-br from-purple-600 via-pink-500 to-orange-400 hover:opacity-90">Open Instagram →</a>
                         : <span className="text-xs text-amber-700">Add an Instagram handle above to open the profile.</span>}
-                      <form action={markTouchSent}><input type="hidden" name="id" value={t.id} /><button type="submit" className="inline-flex items-center h-9 px-4 rounded-full text-sm font-medium text-gray-700 border border-gray-200 hover:border-brand-400 hover:text-brand-700">Mark as sent</button></form>
-                      <form action={skipTouch}><input type="hidden" name="id" value={t.id} /><button type="submit" className="text-xs text-neutral-400 hover:text-neutral-600">skip</button></form>
+                      <form action={markTouchSent}><input type="hidden" name="id" value={t.id} /><SubmitButton variant="secondary" pendingLabel="Saving…">Mark as sent</SubmitButton></form>
+                      <form action={skipTouch}><input type="hidden" name="id" value={t.id} /><SkipTouchButton /></form>
                     </div>
                   ) : t.channel === 'whatsapp' ? (
                     <div className="flex flex-wrap items-center gap-2">
                       {lead.phone
-                        ? <a href={`https://wa.me/${lead.phone.replace(/[^0-9]/g, '')}`} target="_blank" rel="noreferrer" className="inline-flex items-center h-9 px-4 rounded-full text-sm font-semibold text-white bg-[#25D366] hover:opacity-90">Open WhatsApp →</a>
+                        ? <a href={`https://wa.me/${lead.phone.replace(/[^0-9]/g, '')}`} target="_blank" rel="noreferrer" className="inline-flex items-center min-h-11 px-4 rounded-full text-sm font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 bg-[#25D366] hover:opacity-90">Open WhatsApp →</a>
                         : <span className="text-xs text-amber-700">Add a phone number above to enable WhatsApp.</span>}
-                      <form action={markTouchSent}><input type="hidden" name="id" value={t.id} /><button type="submit" className="inline-flex items-center h-9 px-4 rounded-full text-sm font-medium text-gray-700 border border-gray-200 hover:border-brand-400 hover:text-brand-700">Mark as sent</button></form>
-                      <form action={skipTouch}><input type="hidden" name="id" value={t.id} /><button type="submit" className="text-xs text-neutral-400 hover:text-neutral-600">skip</button></form>
+                      <form action={markTouchSent}><input type="hidden" name="id" value={t.id} /><SubmitButton variant="secondary" pendingLabel="Saving…">Mark as sent</SubmitButton></form>
+                      <form action={skipTouch}><input type="hidden" name="id" value={t.id} /><SkipTouchButton /></form>
                     </div>
                   ) : (
                     lead.email

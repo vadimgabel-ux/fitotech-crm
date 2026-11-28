@@ -204,7 +204,7 @@ export default async function HarvestStatsPage({
               className={cn(
                 'px-3 py-1 text-xs font-medium rounded-full transition-colors',
                 p.key === period.key
-                  ? 'bg-gradient-to-r from-brand-600 to-emerald-500 text-white shadow-sm'
+                  ? 'bg-brand-700 text-white shadow-sm'
                   : 'text-gray-600 hover:text-gray-900',
               )}
             >

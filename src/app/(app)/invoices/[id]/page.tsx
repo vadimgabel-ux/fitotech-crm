@@ -67,10 +67,16 @@ export default async function InvoicePage({
                 clientName={inv.client.name}
                 clientEmail={inv.client.email}
                 alreadySent={!!inv.sentAt}
+                number={inv.number}
               />
             )}
             {isSent && (
-              <StatusAction id={inv.id} nextStatus="PAID" label="Mark as Paid" />
+              <StatusAction
+                id={inv.id}
+                nextStatus="PAID"
+                label="Mark as paid"
+                pendingLabel="Marking paid…"
+              />
             )}
             {!isDraft && !isCancelled && (
               <StatusAction
@@ -78,7 +84,20 @@ export default async function InvoicePage({
                 nextStatus="CANCELLED"
                 label="Cancel"
                 variant="secondary"
-                confirmMsg={`Cancel ${inv.number}? It stays in records with CANCELLED status.`}
+                pendingLabel="Cancelling…"
+                confirmTitle={`Cancel invoice ${inv.number}?`}
+                confirmConsequence={
+                  <>
+                    Invoice <strong className="font-semibold">{inv.number}</strong> for{' '}
+                    <strong className="font-semibold tabular-nums">
+                      {centsToEur(inv.totalCents)}
+                    </strong>{' '}
+                    stays in the records with a <strong className="font-semibold">Cancelled</strong>{' '}
+                    status, and its number is not reused. It does not refund anything and does not
+                    e-mail the client.
+                  </>
+                }
+                confirmLabel="Cancel invoice"
               />
             )}
             <DeleteInvoiceButton id={inv.id} number={inv.number} />
@@ -86,11 +105,14 @@ export default async function InvoicePage({
         }
       />
 
-      <div className="mb-5 flex items-center gap-3">
+      {/* Anything that left the building says so on the destination, and names
+          the recipient — the user cannot verify a sent e-mail by looking.
+          aria-live so VoiceOver announces it on the phone. (§7, §9) */}
+      <div className="mb-5 flex flex-wrap items-center gap-3" aria-live="polite">
         <StatusBadge status={effectiveStatus(inv)} />
         {sent && (
-          <span className="text-sm text-brand-700 bg-brand-50 border border-brand-200 rounded-full px-3 py-1">
-            ✓ Email sent
+          <span className="text-sm text-brand-800 bg-brand-50 border border-brand-200 rounded-full px-3 py-1">
+            Invoice {inv.number} sent to {inv.client.email ?? 'the client'}
           </span>
         )}
       </div>
@@ -146,37 +168,65 @@ export default async function InvoicePage({
         </CardBody>
       </Card>
 
+      {/* The line items, twice: a table from md: up, a card per line below it.
+          The six-column table used to be clipped by this card's own
+          `overflow-hidden` at 390 px, so Amount and VAT — the two figures the
+          user is standing at a client's door to check — were unreachable.
+          (ui-guidelines §5) */}
       <Card className="overflow-hidden">
-        <table className="w-full text-sm">
-          <thead className="bg-neutral-50 text-neutral-600 text-left">
-            <tr>
-              <th className="px-4 py-2 font-medium w-8">#</th>
-              <th className="px-4 py-2 font-medium">Description</th>
-              <th className="px-4 py-2 font-medium text-right">Qty</th>
-              <th className="px-4 py-2 font-medium text-right">Rate</th>
-              <th className="px-4 py-2 font-medium text-right">VAT</th>
-              <th className="px-4 py-2 font-medium text-right">Amount</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-neutral-200">
-            {inv.items.map((it, idx) => (
-              <tr key={it.id}>
-                <td className="px-4 py-2.5 text-neutral-500">{idx + 1}</td>
-                <td className="px-4 py-2.5">{it.description}</td>
-                <td className="px-4 py-2.5 text-right tabular-nums">
-                  {it.quantity} {it.unit}
-                </td>
-                <td className="px-4 py-2.5 text-right tabular-nums">
-                  {centsToEur(it.unitPriceCents)}
-                </td>
-                <td className="px-4 py-2.5 text-right tabular-nums">{it.vatRate.toString()}%</td>
-                <td className="px-4 py-2.5 text-right tabular-nums">
-                  {centsToEur(it.subtotalCents)}
-                </td>
+        <div className="hidden md:block">
+          <table className="w-full text-sm">
+            <caption className="sr-only">Line items on invoice {inv.number}</caption>
+            <thead className="bg-neutral-50 text-neutral-600 text-left">
+              <tr>
+                <th scope="col" className="px-4 py-2 font-medium w-8">#</th>
+                <th scope="col" className="px-4 py-2 font-medium">Description</th>
+                <th scope="col" className="px-4 py-2 font-medium text-right">Qty</th>
+                <th scope="col" className="px-4 py-2 font-medium text-right">Rate</th>
+                <th scope="col" className="px-4 py-2 font-medium text-right">VAT</th>
+                <th scope="col" className="px-4 py-2 font-medium text-right">Amount</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className="divide-y divide-neutral-200">
+              {inv.items.map((it, idx) => (
+                <tr key={it.id}>
+                  <td className="px-4 py-2.5 text-neutral-500 tabular-nums">{idx + 1}</td>
+                  <td className="px-4 py-2.5">{it.description}</td>
+                  <td className="px-4 py-2.5 text-right tabular-nums whitespace-nowrap">
+                    {it.quantity} {it.unit}
+                  </td>
+                  <td className="px-4 py-2.5 text-right tabular-nums whitespace-nowrap">
+                    {centsToEur(it.unitPriceCents)}
+                  </td>
+                  <td className="px-4 py-2.5 text-right tabular-nums">{it.vatRate.toString()}%</td>
+                  <td className="px-4 py-2.5 text-right tabular-nums whitespace-nowrap">
+                    {centsToEur(it.subtotalCents)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        <ul className="md:hidden divide-y divide-neutral-200">
+          {inv.items.map((it, idx) => (
+            <li key={it.id} className="p-4">
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="font-medium text-neutral-900">
+                  <span className="text-neutral-500 tabular-nums">{idx + 1}. </span>
+                  {it.description}
+                </span>
+                <span className="shrink-0 font-semibold tabular-nums text-neutral-900">
+                  {centsToEur(it.subtotalCents)}
+                </span>
+              </div>
+              <div className="mt-1 text-xs text-neutral-500 tabular-nums">
+                {it.quantity} {it.unit} × {centsToEur(it.unitPriceCents)} · VAT{' '}
+                {it.vatRate.toString()}%
+              </div>
+            </li>
+          ))}
+        </ul>
       </Card>
 
       <div className="flex justify-end mt-5">

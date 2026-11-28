@@ -3,6 +3,7 @@ import { Card, CardBody } from '@/components/ui/Card';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { loadCompanySettings } from '@/lib/invoice';
 import { InvoiceBuilder } from '../InvoiceBuilder';
+import { luxDateInputValue } from '@/lib/date';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,10 +28,10 @@ export default async function NewInvoicePage() {
     loadCompanySettings(),
   ]);
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = luxDateInputValue();
   const due = new Date();
   due.setDate(due.getDate() + company.defaultPaymentDays);
-  const defaultDueAt = due.toISOString().slice(0, 10);
+  const defaultDueAt = luxDateInputValue(due);
 
   return (
     <div className="max-w-3xl mx-auto">

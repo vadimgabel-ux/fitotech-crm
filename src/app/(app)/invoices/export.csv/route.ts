@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/prisma';
 import { auth } from '@/auth';
 import { effectiveStatus } from '@/lib/invoice-status';
+import { luxDateInputValue } from '@/lib/date';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -37,19 +38,19 @@ export async function GET() {
     ...invoices.map((i) => [
       i.number,
       effectiveStatus(i),
-      i.issuedAt.toISOString().slice(0, 10),
-      i.dueAt ? i.dueAt.toISOString().slice(0, 10) : '',
+      luxDateInputValue(i.issuedAt),
+      i.dueAt ? luxDateInputValue(i.dueAt) : '',
       i.client.name,
       i.client.vatNumber ?? '',
       (i.subtotalCents / 100).toFixed(2),
       (i.vatCents / 100).toFixed(2),
       (i.totalCents / 100).toFixed(2),
-      i.paidAt ? i.paidAt.toISOString().slice(0, 10) : '',
+      i.paidAt ? luxDateInputValue(i.paidAt) : '',
     ]),
   ];
 
   const csv = '\uFEFF' + rows.map((r) => r.map(csvField).join(',')).join('\n');
-  const today = new Date().toISOString().slice(0, 10);
+  const today = luxDateInputValue();
 
   return new Response(csv, {
     headers: {

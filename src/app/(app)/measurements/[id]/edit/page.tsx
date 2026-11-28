@@ -4,6 +4,7 @@ import { Card, CardBody } from '@/components/ui/Card';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { MeasurementForm, type MeasurementInitial } from '../../MeasurementForm';
 import { DeleteMeasurementButton } from '../../DeleteMeasurementButton';
+import { luxDateTimeInputValue } from '@/lib/date';
 
 export const dynamic = 'force-dynamic';
 
@@ -25,13 +26,13 @@ export default async function EditMeasurementPage({ params }: { params: Promise<
     moduleId: record.moduleId,
     ph: record.ph?.toString() ?? '',
     ppm: record.ppm?.toString() ?? '',
-    measuredAt: record.measuredAt.toISOString().slice(0, 16),
+    measuredAt: luxDateTimeInputValue(record.measuredAt),
     notes: record.notes ?? '',
   };
 
   const now = new Date();
   now.setSeconds(0, 0);
-  const nowLocal = now.toISOString().slice(0, 16);
+  const nowLocal = luxDateTimeInputValue(now);
 
   return (
     <div className="max-w-lg mx-auto">

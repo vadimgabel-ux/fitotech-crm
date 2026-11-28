@@ -76,7 +76,7 @@ export async function CartridgeBalance({ clientId }: { clientId: string }) {
           </div>
         )}
         <div className="mt-3 text-xs">
-          <Link href="/admin/cartridges" className="text-brand-600 hover:underline">→ Cartridge admin</Link>
+          <Link href="/admin/cartridges" className="text-brand-700 hover:underline">→ Cartridge admin</Link>
         </div>
       </CardBody>
     </Card>

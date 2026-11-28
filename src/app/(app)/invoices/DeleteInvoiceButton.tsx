@@ -1,21 +1,29 @@
 'use client';
 
-import { Button } from '@/components/ui/Button';
+import { ConfirmSubmitButton } from '@/components/ui/ConfirmDialog';
 import { deleteInvoice } from './actions';
 
 export function DeleteInvoiceButton({ id, number }: { id: string; number: string }) {
   return (
-    <form
-      action={deleteInvoice}
-      onSubmit={(e) => {
-        const msg = `Delete invoice ${number}? This removes it completely — the sequence number will NOT be reused. You can also use "Cancelled" status to keep the record.`;
-        if (!confirm(msg)) e.preventDefault();
-      }}
-    >
+    <form action={deleteInvoice}>
       <input type="hidden" name="id" value={id} />
-      <Button type="submit" variant="danger" size="md">
+      <ConfirmSubmitButton
+        variant="danger"
+        title={`Delete invoice ${number}?`}
+        consequence={
+          <>
+            This removes invoice <strong className="font-semibold">{number}</strong> completely, with
+            all of its line items, and the sequence number is not reused.{' '}
+            <strong className="font-semibold">This cannot be undone.</strong> Set it to Cancelled
+            instead to keep the record.
+          </>
+        }
+        confirmLabel="Delete invoice"
+        cancelLabel="Keep the invoice"
+        pendingLabel="Deleting…"
+      >
         Delete
-      </Button>
+      </ConfirmSubmitButton>
     </form>
   );
 }

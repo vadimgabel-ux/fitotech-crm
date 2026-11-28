@@ -35,7 +35,7 @@ export default async function PrintHelperPage() {
           <b>Скачай</b>{' '}
           <a
             href="/print-helper/PrintLabel.app.zip"
-            className="text-brand-600 hover:underline font-mono"
+            className="text-brand-700 hover:underline font-mono"
           >
             PrintLabel.app.zip
           </a>{' '}
@@ -59,7 +59,7 @@ xattr -cr /Applications/PrintLabel.app
           Окно само закроется. Это нужно сделать один раз.
         </li>
         <li>
-          Открой <a href="/cartridges?view=inventory" className="text-brand-600 hover:underline">Cartridges → Inventory</a>,
+          Открой <a href="/cartridges?view=inventory" className="text-brand-700 hover:underline">Cartridges → Inventory</a>,
           выбери любой batch, жми <b>«⚡ Print direct»</b>.
         </li>
         <li>

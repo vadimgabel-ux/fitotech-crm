@@ -2,6 +2,7 @@ import { prisma } from '@/lib/prisma';
 import { Card, CardBody } from '@/components/ui/Card';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { HarvestWizard } from '../HarvestWizard';
+import { luxDateInputValue } from '@/lib/date';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,7 +25,7 @@ export default async function NewHarvestPage() {
     }),
   ]);
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = luxDateInputValue();
 
   return (
     <div className="max-w-lg mx-auto">

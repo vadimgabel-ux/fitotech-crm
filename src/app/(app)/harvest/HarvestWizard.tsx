@@ -28,20 +28,20 @@ function StepDots({ current }: { current: Step }) {
             <div
               className={cn(
                 'flex flex-col items-center gap-1',
-                passed || active ? 'text-brand-700' : 'text-gray-400',
+                passed || active ? 'text-brand-700' : 'text-gray-500',
               )}
             >
               <div
                 className={cn(
                   'w-8 h-8 rounded-full flex items-center justify-center text-sm font-semibold',
                   passed && 'bg-brand-600 text-white',
-                  active && 'bg-gradient-to-r from-brand-600 to-emerald-500 text-white shadow-md',
+                  active && 'bg-brand-700 text-white shadow-md',
                   !passed && !active && 'bg-gray-100',
                 )}
               >
                 {passed ? '✓' : i + 1}
               </div>
-              <span className="text-[11px] font-medium">{s}</span>
+              <span className="text-xs font-medium">{s}</span>
             </div>
             {i < STEPS.length - 1 && (
               <div
@@ -131,7 +131,7 @@ export function HarvestWizard({
                     className={cn(
                       'h-12 rounded-xl font-semibold text-sm transition-all',
                       moduleId === m.id
-                        ? 'bg-gradient-to-r from-brand-600 to-emerald-500 text-white shadow-md scale-105'
+                        ? 'bg-brand-700 text-white shadow-md motion-safe:scale-105'
                         : 'bg-gray-100 text-gray-700 active:bg-gray-200',
                     )}
                   >
@@ -158,7 +158,7 @@ export function HarvestWizard({
                         className={cn(
                           'h-12 rounded-xl font-semibold text-sm transition-all',
                           moduleId === m.id
-                            ? 'bg-gradient-to-r from-amber-500 to-amber-600 text-white shadow-md scale-105'
+                            ? 'bg-amber-700 text-white shadow-md motion-safe:scale-105'
                             : 'bg-amber-50 text-amber-800 active:bg-amber-100',
                         )}
                       >
@@ -182,7 +182,7 @@ export function HarvestWizard({
                     className={cn(
                       'h-16 rounded-xl font-display font-bold text-xl transition-all',
                       shelfId === s.id
-                        ? 'bg-gradient-to-r from-brand-600 to-emerald-500 text-white shadow-md scale-105'
+                        ? 'bg-brand-700 text-white shadow-md motion-safe:scale-105'
                         : 'bg-gray-100 text-gray-800 active:bg-gray-200',
                     )}
                   >
@@ -209,7 +209,7 @@ export function HarvestWizard({
                     className={cn(
                       'h-20 rounded-xl font-medium text-sm flex flex-col items-center justify-center gap-1 transition-all',
                       plantId === p.id
-                        ? 'bg-gradient-to-r from-brand-600 to-emerald-500 text-white shadow-md scale-[1.02]'
+                        ? 'bg-brand-700 text-white shadow-md scale-[1.02]'
                         : 'bg-gray-100 text-gray-800 active:bg-gray-200',
                     )}
                   >
@@ -233,7 +233,7 @@ export function HarvestWizard({
                     className={cn(
                       'h-20 rounded-xl font-medium text-sm flex flex-col items-center justify-center gap-1 transition-all',
                       plantId === p.id
-                        ? 'bg-gradient-to-r from-brand-600 to-emerald-500 text-white shadow-md scale-[1.02]'
+                        ? 'bg-brand-700 text-white shadow-md scale-[1.02]'
                         : 'bg-gray-100 text-gray-800 active:bg-gray-200',
                     )}
                   >
@@ -257,7 +257,7 @@ export function HarvestWizard({
                     className={cn(
                       'h-20 rounded-xl font-medium text-sm flex flex-col items-center justify-center gap-1 transition-all',
                       plantId === p.id
-                        ? 'bg-gradient-to-r from-brand-600 to-emerald-500 text-white shadow-md scale-[1.02]'
+                        ? 'bg-brand-700 text-white shadow-md scale-[1.02]'
                         : 'bg-gray-100 text-gray-800 active:bg-gray-200',
                     )}
                   >
@@ -279,9 +279,9 @@ export function HarvestWizard({
 
           <div className="rounded-xl bg-brand-50/50 border border-brand-100 p-3 text-sm flex flex-wrap items-center gap-x-3 gap-y-1">
             <span className="font-medium">{selectedModule?.code}</span>
-            <span className="text-gray-400">·</span>
+            <span className="text-gray-500">·</span>
             <span>Shelf {shelvesForModule.find((s) => s.id === shelfId)?.number}</span>
-            <span className="text-gray-400">·</span>
+            <span className="text-gray-500">·</span>
             <span className="text-lg">{selectedPlant ? plantIcon(selectedPlant.name, selectedPlant.category) : ''}</span>
             <span>{selectedPlant?.name}</span>
           </div>
@@ -312,7 +312,16 @@ export function HarvestWizard({
             <Input id="notes" name="notes" type="text" placeholder="Anything worth remembering" />
           </div>
 
-          {error && <div className="text-sm text-red-600">{error}</div>}
+          <div aria-live="assertive">
+            {error && (
+              <div
+                role="alert"
+                className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 max-w-prose"
+              >
+                {error}
+              </div>
+            )}
+          </div>
 
           <div className="flex gap-2 pt-2">
             <Button
@@ -349,7 +358,7 @@ export function HarvestWizard({
       )}
 
       {/* Quick jump for desktop — let them click on passed steps */}
-      <div className="hidden sm:flex gap-1 justify-center text-xs text-gray-400 mt-4">
+      <div className="hidden sm:flex gap-1 justify-center text-xs text-gray-500 mt-4">
         {STEPS.map((s, i) => {
           const passed = i < STEPS.indexOf(step);
           return passed ? (

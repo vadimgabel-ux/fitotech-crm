@@ -131,7 +131,7 @@ export default async function DashboardPage() {
               <h2 className="font-display font-semibold text-gray-900">Recent harvest</h2>
               <Link
                 href="/harvest"
-                className="text-sm text-brand-700 hover:text-brand-800 font-medium"
+                className="inline-flex items-center min-h-11 px-2 -mr-2 rounded text-sm text-brand-700 hover:text-brand-800 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"
               >
                 See all →
               </Link>
@@ -165,7 +165,7 @@ export default async function DashboardPage() {
                 <h2 className="font-display font-semibold text-gray-900">Recent invoices</h2>
                 <Link
                   href="/invoices"
-                  className="text-sm text-brand-700 hover:text-brand-800 font-medium"
+                  className="inline-flex items-center min-h-11 px-2 -mr-2 rounded text-sm text-brand-700 hover:text-brand-800 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"
                 >
                   See all →
                 </Link>
@@ -178,7 +178,7 @@ export default async function DashboardPage() {
                     <li key={inv.id}>
                       <Link
                         href={`/invoices/${inv.id}`}
-                        className="py-2.5 flex items-center justify-between text-sm hover:text-brand-700"
+                        className="py-2.5 min-h-11 flex items-center justify-between text-sm hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-inset"
                       >
                         <div className="min-w-0">
                           <div className="flex items-center gap-2">

@@ -19,7 +19,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             }}
             className="hidden md:block"
           >
-            <button className="text-sm text-gray-500 hover:text-gray-900 transition-colors">
+            <button className="inline-flex items-center min-h-11 px-2 rounded-lg text-sm text-gray-600 hover:text-gray-900 motion-safe:transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2">
               Sign out
             </button>
           </form>

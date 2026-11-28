@@ -25,7 +25,19 @@ export function LoginForm() {
           autoComplete="current-password"
         />
       </div>
-      {error && <div className="text-sm text-red-600">{error}</div>}
+      {/* A failed save on a phone used to look like nothing had happened, which
+          is how a retype or a second tap happens. The message is a live region
+          above the submit button now. (ui-guidelines §7, M7) */}
+      <div aria-live="assertive">
+        {error && (
+          <div
+            role="alert"
+            className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 max-w-prose"
+          >
+            {error}
+          </div>
+        )}
+      </div>
       <Button type="submit" size="lg" className="w-full" disabled={pending}>
         {pending ? 'Signing in…' : 'Sign in'}
       </Button>

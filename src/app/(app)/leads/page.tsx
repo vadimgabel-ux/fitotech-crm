@@ -7,6 +7,7 @@ import { LeadStatusBadge } from './LeadStatusBadge';
 import { LeadStatusControl } from './LeadStatusControl';
 import { convertLeadToClient } from './actions';
 import { cn } from '@/lib/cn';
+import { SubmitButton } from '@/components/ui/SubmitButton';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,7 +18,7 @@ const FILTERS: { key: string; label: string }[] = [
   { key: 'DEMO', label: 'Demo' },
   { key: 'WON', label: 'Won' },
   { key: 'LOST', label: 'Lost' },
-  { key: 'AMBASSADOR', label: '⭐ Ambassadors' },
+  { key: 'AMBASSADOR', label: 'Ambassadors' },
 ];
 
 export default async function LeadsPage({
@@ -56,21 +57,45 @@ export default async function LeadsPage({
             <Link
               key={f.key}
               href={f.key === 'all' ? '/leads' : `/leads?status=${f.key}`}
+              aria-current={isActive ? 'page' : undefined}
               className={cn(
-                'px-3 py-1.5 rounded-full text-sm transition-colors border',
+                'inline-flex items-center min-h-11 px-4 rounded-full text-sm motion-safe:transition-colors border',
+                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2',
                 isActive
                   ? 'bg-brand-50 border-brand-300 text-brand-800 font-semibold'
                   : 'bg-white border-gray-200 text-gray-600 hover:border-brand-300',
               )}
             >
-              {f.label} <span className="text-xs opacity-60">{countFor(f.key.toUpperCase())}</span>
+              {f.label} <span className="ml-1.5 text-xs opacity-70 tabular-nums">{countFor(f.key.toUpperCase())}</span>
             </Link>
           );
         })}
       </div>
 
       {leads.length === 0 ? (
-        <Card className="p-10 text-center text-neutral-500">No leads yet.</Card>
+        <Card className="p-8 sm:p-10 text-center">
+          {active === 'ALL' ? (
+            <>
+              <p className="text-neutral-800 font-medium">No leads yet</p>
+              <p className="mt-1 text-sm text-neutral-500">
+                A lead appears here when someone asks about the M60 on the site, or when you import
+                an outreach list.
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="text-neutral-800 font-medium">
+                No leads with status {FILTERS.find((f) => f.key.toUpperCase() === active)?.label ?? active}
+              </p>
+              <Link
+                href="/leads"
+                className="mt-4 inline-flex items-center min-h-11 px-5 rounded-full border border-neutral-300 text-sm font-medium text-neutral-700 hover:border-brand-400 hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+              >
+                Show all leads
+              </Link>
+            </>
+          )}
+        </Card>
       ) : (
         <Card className="overflow-hidden">
           <ul className="divide-y divide-neutral-200">
@@ -79,10 +104,14 @@ export default async function LeadsPage({
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <Link href={`/leads/${l.id}`} className="font-medium text-neutral-900 hover:text-brand-700">{l.venue || l.name}</Link>
-                      {l.isAmbassador && <span title="Chef Ambassador candidate" className="text-amber-500">⭐</span>}
+                      <Link href={`/leads/${l.id}`} className="inline-flex items-center min-h-11 rounded font-medium text-neutral-900 hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2">{l.venue || l.name}</Link>
+                      {l.isAmbassador && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">
+                          <span aria-hidden="true">⭐</span> Ambassador
+                        </span>
+                      )}
                       <LeadStatusBadge status={l.status} />
-                      <span className="text-[11px] uppercase tracking-wide text-neutral-400">
+                      <span className="text-xs uppercase tracking-wide text-neutral-600">
                         {l.segment.replace('_', ' ')}
                       </span>
                     </div>
@@ -90,12 +119,12 @@ export default async function LeadsPage({
                       {l.venue && l.name && l.venue !== l.name && <span>{l.name}</span>}
                       {l.city && <span>{l.city}</span>}
                       <span className="uppercase">{l.language}</span>
-                      {l.email && <a href={`mailto:${l.email}`} className="text-brand-700 hover:underline">{l.email}</a>}
+                      {l.email && <a href={`mailto:${l.email}`} className="inline-flex items-center min-h-11 rounded text-brand-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2">{l.email}</a>}
                       {l.phone && <span>{l.phone}</span>}
-                      <span className="text-neutral-400">{fmtDate(l.createdAt)}</span>
+                      <span className="text-neutral-600">{fmtDate(l.createdAt)}</span>
                     </div>
                     {(l.source || l.product) && (
-                      <div className="mt-1 text-xs text-neutral-400">{[l.source, l.product].filter(Boolean).join(' · ')}</div>
+                      <div className="mt-1 text-xs text-neutral-600">{[l.source, l.product].filter(Boolean).join(' · ')}</div>
                     )}
                     {l.touches.length > 0 && (() => {
                       const em = l.touches.filter((t) => t.channel === 'email');
@@ -109,7 +138,7 @@ export default async function LeadsPage({
                           {li.length > 0 && <span className="text-[#0a66c2]"><strong>in</strong> {c(li)}</span>}
                           {ig.length > 0 && <span className="text-pink-600"><strong>ig</strong> {c(ig)}</span>}
                           {wa.length > 0 && <span className="text-[#25d366]"><strong>wa</strong> {c(wa)}</span>}
-                          <Link href={`/leads/${l.id}`} className="text-neutral-500 underline hover:text-brand-800">open</Link>
+                          <Link href={`/leads/${l.id}`} className="inline-flex items-center min-h-11 px-2 rounded text-sm text-brand-700 underline hover:text-brand-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2">Open lead</Link>
                         </div>
                       );
                     })()}
@@ -121,19 +150,16 @@ export default async function LeadsPage({
                     {l.convertedToClientId ? (
                       <Link
                         href={`/clients/${l.convertedToClientId}/edit`}
-                        className="text-xs text-brand-700 hover:underline whitespace-nowrap"
+                        className="inline-flex items-center min-h-11 px-2 rounded text-sm text-brand-700 hover:underline whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
                       >
                         View client →
                       </Link>
                     ) : (
                       <form action={convertLeadToClient}>
                         <input type="hidden" name="id" value={l.id} />
-                        <button
-                          type="submit"
-                          className="text-xs px-3 h-8 rounded-full border border-gray-200 text-gray-700 hover:border-brand-400 hover:text-brand-700 whitespace-nowrap"
-                        >
-                          → Client
-                        </button>
+                        <SubmitButton variant="secondary" size="sm" className="min-h-11 whitespace-nowrap" pendingLabel="Converting…">
+                          Convert
+                        </SubmitButton>
                       </form>
                     )}
                   </div>

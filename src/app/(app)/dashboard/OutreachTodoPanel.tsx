@@ -4,6 +4,8 @@ import { prisma } from '@/lib/prisma';
 import { Card } from '@/components/ui/Card';
 import { markTouchSent, skipTouch } from '../leads/actions';
 import { SendTouchButton } from '../leads/[id]/SendTouchButton';
+import { SubmitButton } from '@/components/ui/SubmitButton';
+import { SkipTouchButton } from '../leads/SkipTouchButton';
 
 const ORDER: Record<TouchKind, number> = {
   AMBASSADOR: -1, COLD_1: 0, FOLLOWUP_2: 1, FOLLOWUP_3: 2,
@@ -99,20 +101,20 @@ export async function OutreachTodoPanel() {
     <Card className="p-4 sm:p-6 mb-6">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
         <h2 className="font-display text-lg font-bold text-gray-900">
-          <Link href="/marketing/today" className="hover:text-brand-700">Today&apos;s outreach</Link> <span className="text-sm font-normal text-neutral-400">· {total} action{total === 1 ? '' : 's'} to send by hand</span>
+          <Link href="/marketing/today" className="inline-flex items-center min-h-11 rounded hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2">Today&apos;s outreach</Link> <span className="text-sm font-normal text-neutral-600">· {total} action{total === 1 ? '' : 's'} to send by hand</span>
         </h2>
         <div className="flex flex-wrap gap-1.5">
           {BUCKETS.map((b) => {
             const n = inBucket(b.key).length;
             if (!n) return null;
             return (
-              <Link key={b.key} href={b.href} className={`inline-flex items-center gap-1 h-7 px-2.5 rounded-full text-xs font-semibold border ${b.accent}`}>
+              <Link key={b.key} href={b.href} className={`inline-flex items-center gap-1 min-h-11 px-4 rounded-full text-sm font-semibold border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 ${b.accent}`}>
                 <span>{b.icon}</span> {n}
               </Link>
             );
           })}
           {awaiting > 0 && (
-            <Link href="/leads/linkedin" className="inline-flex items-center gap-1 h-7 px-2.5 rounded-full text-xs font-semibold border text-neutral-600 bg-neutral-50 border-neutral-200" title="LinkedIn connection requests sent, waiting to be accepted">
+            <Link href="/leads/linkedin" className="inline-flex items-center gap-1 min-h-11 px-4 rounded-full text-sm font-semibold border text-neutral-700 bg-neutral-50 border-neutral-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2">
               ⏳ {awaiting}
             </Link>
           )}
@@ -128,12 +130,12 @@ export async function OutreachTodoPanel() {
             <div key={b.key}>
               <div className="flex items-center justify-between mb-1.5">
                 <h3 className="text-xs font-bold uppercase tracking-wide text-neutral-500">
-                  <span className={`inline-flex items-center justify-center w-5 h-5 rounded mr-1.5 text-[10px] font-bold border ${b.accent}`}>{b.icon}</span>
-                  {b.label} <span className="text-neutral-400 font-normal">· {list.length}</span>
+                  <span className={`inline-flex items-center justify-center w-5 h-5 rounded mr-1.5 text-xs font-bold border ${b.accent}`}>{b.icon}</span>
+                  {b.label} <span className="text-neutral-600 font-normal">· {list.length}</span>
                 </h3>
-                <Link href={b.href} className="text-xs text-brand-700 hover:text-brand-800 font-medium">see all →</Link>
+                <Link href={b.href} className="inline-flex items-center min-h-11 px-2 -mr-2 rounded text-sm text-brand-700 hover:text-brand-800 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2">see all →</Link>
               </div>
-              {b.hint && <p className="text-[11px] text-neutral-400 mb-1.5">{b.hint}</p>}
+              {b.hint && <p className="text-xs text-neutral-600 mb-1.5">{b.hint}</p>}
               <ul className="divide-y divide-neutral-100 rounded-xl border border-neutral-100">
                 {shown.map((t) => {
                   const l = t.lead;
@@ -146,29 +148,29 @@ export async function OutreachTodoPanel() {
                   return (
                     <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5">
                       <div className="min-w-0">
-                        <Link href={`/leads/${l.id}`} className="text-sm font-medium text-gray-900 hover:text-brand-700">{l.venue ?? l.name}</Link>
-                        <span className="ml-2 text-[11px] uppercase text-neutral-400">{l.language}</span>
-                        <span className="ml-2 text-[11px] text-neutral-400">· {KIND_SHORT[t.kind]}</span>
+                        <Link href={`/leads/${l.id}`} className="inline-flex items-center min-h-11 rounded text-sm font-medium text-gray-900 hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2">{l.venue ?? l.name}</Link>
+                        <span className="ml-2 text-xs uppercase text-neutral-600">{l.language}</span>
+                        <span className="ml-2 text-xs text-neutral-600">· {KIND_SHORT[t.kind]}</span>
                       </div>
                       <div className="flex items-center gap-2">
                         {open && (
-                          <a href={open} target="_blank" rel="noreferrer" className="inline-flex items-center h-8 px-3 rounded-full text-xs font-semibold border border-neutral-200 text-neutral-700 hover:border-brand-400 hover:text-brand-700">Open →</a>
+                          <a href={open} target="_blank" rel="noreferrer" className="inline-flex items-center min-h-11 px-4 rounded-full text-sm font-semibold border border-neutral-200 text-neutral-700 hover:border-brand-400 hover:text-brand-700">Open →</a>
                         )}
                         {isEmail ? (
                           l.email ? (
                             <SendTouchButton id={t.id} to={l.email} subject={t.subject} />
                           ) : (
-                            <Link href={`/leads/${l.id}`} className="text-xs text-amber-700">add email →</Link>
+                            <Link href={`/leads/${l.id}`} className="inline-flex items-center min-h-11 px-2 rounded text-sm text-amber-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2">Add an email →</Link>
                           )
                         ) : (
                           <>
                             <form action={markTouchSent}>
                               <input type="hidden" name="id" value={t.id} />
-                              <button type="submit" className="inline-flex items-center h-8 px-3 rounded-full text-xs font-semibold text-white bg-gradient-to-r from-brand-600 to-emerald-500 shadow shadow-brand-500/25 hover:scale-[1.02] transition-all">Mark sent</button>
+                              <SubmitButton pendingLabel="Saving…">Mark sent</SubmitButton>
                             </form>
                             <form action={skipTouch}>
                               <input type="hidden" name="id" value={t.id} />
-                              <button type="submit" className="text-xs text-neutral-400 hover:text-neutral-600">skip</button>
+                              <SkipTouchButton />
                             </form>
                           </>
                         )}
@@ -178,7 +180,7 @@ export async function OutreachTodoPanel() {
                 })}
               </ul>
               {list.length > shown.length && (
-                <div className="mt-1 text-[11px] text-neutral-400">+{list.length - shown.length} more — <Link href={b.href} className="text-brand-700 hover:underline">open {b.label}</Link></div>
+                <div className="mt-1 text-xs text-neutral-600">+{list.length - shown.length} more — <Link href={b.href} className="inline-flex items-center min-h-11 px-1 rounded text-brand-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2">open {b.label}</Link></div>
               )}
             </div>
           );

@@ -6,6 +6,9 @@ import { Card, CardBody } from '@/components/ui/Card';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { gramsToKg } from '@/lib/money';
 import { fmtDate } from '@/lib/date';
+import { Input } from '@/components/ui/Input';
+import { Label } from '@/components/ui/Label';
+import { Select } from '@/components/ui/Select';
 
 export const dynamic = 'force-dynamic';
 
@@ -85,11 +88,14 @@ export default async function HarvestPage({
       {/* Filters */}
       <Card className="mb-5">
         <CardBody className="p-3 sm:p-4">
-          <form method="get" className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-            <select
+          <form method="get" className="grid grid-cols-2 sm:grid-cols-5 gap-3 sm:gap-4 items-end">
+            <div>
+              <Label htmlFor="filter-module" className="sr-only">Module</Label>
+            <Select
+              id="filter-module"
               name="m"
               defaultValue={sp.m ?? ''}
-              className="h-10 px-2 rounded-lg border border-gray-200 text-sm bg-white"
+              className="text-sm"
             >
               <option value="">All modules</option>
               {modules.map((m) => (
@@ -97,11 +103,15 @@ export default async function HarvestPage({
                   {m.code}
                 </option>
               ))}
-            </select>
-            <select
+            </Select>
+            </div>
+            <div>
+              <Label htmlFor="filter-plant" className="sr-only">Plant</Label>
+            <Select
+              id="filter-plant"
               name="p"
               defaultValue={sp.p ?? ''}
-              className="h-10 px-2 rounded-lg border border-gray-200 text-sm bg-white"
+              className="text-sm"
             >
               <option value="">All plants</option>
               {plants.map((p) => (
@@ -109,32 +119,41 @@ export default async function HarvestPage({
                   {p.name}
                 </option>
               ))}
-            </select>
-            <input
-              type="date"
-              name="from"
-              defaultValue={sp.from ?? ''}
-              className="h-10 px-2 rounded-lg border border-gray-200 text-sm bg-white"
-              placeholder="From"
-            />
-            <input
-              type="date"
-              name="to"
-              defaultValue={sp.to ?? ''}
-              className="h-10 px-2 rounded-lg border border-gray-200 text-sm bg-white"
-              placeholder="To"
-            />
+            </Select>
+            </div>
+            {/* type="date" renders no placeholder, so "From" and "To" only
+                existed as attributes nobody ever saw. (§6, M22) */}
+            <div>
+              <Label htmlFor="filter-from">From</Label>
+              <Input
+                id="filter-from"
+                type="date"
+                name="from"
+                defaultValue={sp.from ?? ''}
+                className="text-sm tabular-nums"
+              />
+            </div>
+            <div>
+              <Label htmlFor="filter-to">To</Label>
+              <Input
+                id="filter-to"
+                type="date"
+                name="to"
+                defaultValue={sp.to ?? ''}
+                className="text-sm tabular-nums"
+              />
+            </div>
             <div className="col-span-2 sm:col-span-1 flex gap-2">
               <button
                 type="submit"
-                className="flex-1 h-10 rounded-lg bg-gray-900 text-white text-sm font-medium hover:bg-gray-800"
+                className="flex-1 min-h-11 rounded-lg bg-gray-900 text-white text-sm font-medium hover:bg-gray-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"
               >
                 Apply
               </button>
               {hasFilters && (
                 <Link
                   href="/harvest"
-                  className="h-10 inline-flex items-center px-3 rounded-lg border border-gray-200 text-sm text-gray-600 hover:bg-gray-50"
+                  className="min-h-11 inline-flex items-center px-4 rounded-lg border border-gray-200 text-sm text-gray-700 hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"
                 >
                   Clear
                 </Link>

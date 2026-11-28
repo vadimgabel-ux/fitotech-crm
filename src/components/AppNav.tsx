@@ -101,11 +101,13 @@ export function AppNav({ isAdmin, userName }: { isAdmin: boolean; userName: stri
           <Link
             key={it.href}
             href={it.href}
+            aria-current={isActive(it.href) ? 'page' : undefined}
             className={cn(
-              'px-3 py-1.5 rounded-lg transition-colors whitespace-nowrap',
+              'inline-flex items-center min-h-11 px-3 rounded-lg motion-safe:transition-colors whitespace-nowrap',
+              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2',
               isActive(it.href)
                 ? 'text-brand-700 font-semibold bg-brand-50/60'
-                : 'text-gray-600 hover:text-brand-600 hover:bg-brand-50/50',
+                : 'text-gray-600 hover:text-brand-700 hover:bg-brand-50/50',
             )}
           >
             {it.label}
@@ -119,12 +121,13 @@ export function AppNav({ isAdmin, userName }: { isAdmin: boolean; userName: stri
           <Link
             href="/admin"
             aria-label="Settings"
-            title="Settings"
+            aria-current={settingsActive ? 'page' : undefined}
             className={cn(
-              'p-2 rounded-lg transition-colors hidden md:inline-flex',
+              'items-center justify-center min-w-11 min-h-11 rounded-lg motion-safe:transition-colors hidden md:inline-flex',
+              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2',
               settingsActive
                 ? 'text-brand-700 bg-brand-50/60'
-                : 'text-gray-500 hover:text-brand-600 hover:bg-brand-50/50',
+                : 'text-gray-500 hover:text-brand-700 hover:bg-brand-50/50',
             )}
           >
             <GearIcon className="w-5 h-5" />
@@ -133,7 +136,10 @@ export function AppNav({ isAdmin, userName }: { isAdmin: boolean; userName: stri
 
         <Link
           href="/account"
-          className="text-sm text-gray-600 hover:text-brand-700 hidden md:inline px-2"
+          className={cn(
+            'text-sm text-gray-600 hover:text-brand-700 hidden md:inline-flex items-center min-h-11 px-2 rounded-lg',
+            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2',
+          )}
         >
           {userName}
         </Link>
@@ -143,7 +149,10 @@ export function AppNav({ isAdmin, userName }: { isAdmin: boolean; userName: stri
           type="button"
           onClick={() => setOpen(true)}
           aria-label="Open menu"
-          className="md:hidden p-2 text-gray-700 hover:text-brand-600"
+          className={cn(
+            'md:hidden inline-flex items-center justify-center min-w-11 min-h-11 rounded-lg text-gray-700 hover:text-brand-700',
+            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2',
+          )}
         >
           <MenuIcon className="w-6 h-6" />
         </button>
@@ -161,7 +170,10 @@ export function AppNav({ isAdmin, userName }: { isAdmin: boolean; userName: stri
               type="button"
               onClick={() => setOpen(false)}
               aria-label="Close menu"
-              className="p-2 text-gray-600 hover:text-gray-900"
+              className={cn(
+                'inline-flex items-center justify-center min-w-11 min-h-11 rounded-lg text-gray-700 hover:text-gray-900',
+                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2',
+              )}
             >
               <CloseIcon className="w-7 h-7" />
             </button>
@@ -173,8 +185,10 @@ export function AppNav({ isAdmin, userName }: { isAdmin: boolean; userName: stri
                 key={it.href}
                 href={it.href}
                 onClick={() => setOpen(false)}
+                aria-current={isActive(it.href) ? 'page' : undefined}
                 className={cn(
-                  'block px-4 py-4 rounded-xl text-lg transition-colors',
+                  'block px-4 py-4 rounded-xl text-lg motion-safe:transition-colors',
+                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2',
                   isActive(it.href)
                     ? 'text-brand-700 font-semibold bg-brand-50'
                     : 'text-gray-800 active:bg-gray-100',
@@ -201,7 +215,10 @@ export function AppNav({ isAdmin, userName }: { isAdmin: boolean; userName: stri
             <Link
               href="/account"
               onClick={() => setOpen(false)}
-              className="block hover:text-brand-700"
+              className={cn(
+                'flex items-center min-h-11 rounded-lg hover:text-brand-700',
+                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2',
+              )}
             >
               Signed in as <span className="font-medium">{userName}</span>
             </Link>

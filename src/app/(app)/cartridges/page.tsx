@@ -1,9 +1,13 @@
+import { Fragment } from 'react';
 import Link from 'next/link';
 import { prisma } from '@/lib/prisma';
 import { requireUser } from '@/lib/session';
 import { Card, CardBody } from '@/components/ui/Card';
 import { PageHeader } from '@/components/ui/PageHeader';
-import { Button } from '@/components/ui/Button';
+import { Input } from '@/components/ui/Input';
+import { Label } from '@/components/ui/Label';
+import { Select } from '@/components/ui/Select';
+import { SubmitButton } from '@/components/ui/SubmitButton';
 import { fmtDate } from '@/lib/date';
 import { produceBatch } from '../admin/cartridges/actions';
 import { cn } from '@/lib/cn';
@@ -196,11 +200,13 @@ export default async function CartridgesHubPage({
             <Link
               key={t.key}
               href={`/cartridges?view=${t.key}`}
+              aria-current={view === t.key ? 'page' : undefined}
               className={cn(
-                'px-4 py-2 text-sm font-medium border-b-2 transition-colors whitespace-nowrap',
+                'inline-flex items-center min-h-11 px-4 text-sm font-medium border-b-2 whitespace-nowrap',
+                'motion-safe:transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500',
                 view === t.key
                   ? 'border-brand-600 text-brand-700'
-                  : 'border-transparent text-gray-600 hover:text-brand-600 hover:border-gray-300',
+                  : 'border-transparent text-gray-600 hover:text-brand-700 hover:border-gray-300',
               )}
             >
               {t.label}
@@ -217,11 +223,11 @@ export default async function CartridgesHubPage({
         </div>
         <Link
           href="/cartridges?view=produce"
+          aria-current={view === 'produce' ? 'page' : undefined}
           className={cn(
-            'mb-2 inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold shadow-sm transition-colors whitespace-nowrap',
-            view === 'produce'
-              ? 'bg-brand-700 text-white'
-              : 'bg-brand-600 text-white hover:bg-brand-700',
+            'mb-2 inline-flex items-center gap-1.5 rounded-lg px-4 min-h-11 text-sm font-semibold shadow-sm whitespace-nowrap',
+            'motion-safe:transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2',
+            view === 'produce' ? 'bg-brand-800 text-white' : 'bg-brand-700 text-white hover:bg-brand-800',
           )}
         >
           <span className="text-base leading-none">+</span> Produce batch
@@ -231,69 +237,15 @@ export default async function CartridgesHubPage({
       {/* ── Active view ─────────────────────────────────────── */}
       {view === 'active' && (
         activeWithPhotos && activeWithPhotos.length > 0 ? (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="border-b border-gray-200 text-left text-gray-600">
-                <tr>
-                  <th className="py-2 pr-3">Device</th>
-                  <th className="py-2 pr-3">Batch</th>
-                  <th className="py-2 pr-3">Plant</th>
-                  <th className="py-2 pr-3">Planted</th>
-                  <th className="py-2 pr-3">Day</th>
-                  <th className="py-2 pr-3">Harvest</th>
-                  <th className="py-2 pr-3">Photo</th>
-                  <th className="py-2 pr-3 w-[26rem]">Notes</th>
-                </tr>
-              </thead>
-              <tbody>
-                {activeWithPhotos.map((c) => {
-                  const plantedAt = c.firstSeenAt ?? c.batch.producedAt;
-                  const plantedSource = c.firstSeenAt ? 'seen' : 'produced';
-                  const dayN = plantedAt
-                    ? Math.floor((Date.now() - plantedAt.getTime()) / 86400000) + 1
-                    : null;
-                  const deviceLabel = c.firstSeenDeviceName
-                    ?? (c.firstSeenDeviceId != null ? `#${c.firstSeenDeviceId}` : '—');
-                  return (
-                    <tr key={c.id} className="border-b border-gray-100 hover:bg-gray-50 align-top">
-                      <td className="py-2 pr-3 text-gray-800 font-medium">
-                        {deviceLabel}
-                        {c.firstSeenSlot != null && (
-                          <span className="block text-[10px] text-gray-400 uppercase">slot {c.firstSeenSlot}</span>
-                        )}
-                      </td>
-                      <td className="py-2 pr-3 font-mono text-xs text-gray-700">
-                        {c.batch.code}
-                        {c.batch.notes && (
-                          <span className="block font-sans text-[11px] text-gray-500 mt-0.5 whitespace-pre-line break-words max-w-[14rem]">{c.batch.notes}</span>
-                        )}
-                      </td>
-                      <td className="py-2 pr-3">{c.plantType.name}</td>
-                      <td className="py-2 pr-3 text-gray-600 text-xs">
-                        {fmtDate(plantedAt)}
-                        <span className="block text-[10px] text-gray-400 uppercase">{plantedSource}</span>
-                      </td>
-                      <td className="py-2 pr-3 text-gray-800 font-semibold">{dayN ?? '—'}</td>
-                      <td className="py-2 pr-3 align-top">
-                        <HarvestCell cartridgeId={c.id} initial={c.harvestGrams} />
-                      </td>
-                      <td className="py-2 pr-3">
-                        <PhotoCell photos={c.photos} label={`${deviceLabel} · ${c.plantType.name}`} />
-                      </td>
-                      <td className="py-2 pr-3 align-top">
-                        <NotesCell cartridgeId={c.id} initial={c.experimentNotes} />
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          <CycleList rows={activeWithPhotos} kind="active" />
         ) : (
           <Card>
             <CardBody>
-              <div className="text-gray-500 text-center py-8">
-                No active cycles. New ones appear here when FitoTech detects a cartridge in a slot.
+              <div className="text-gray-700 text-center py-8">
+                <p>No active cycles.</p>
+                <p className="mt-1 text-sm text-gray-500">
+                  A cycle appears here as soon as FitoTech detects a cartridge in a slot.
+                </p>
               </div>
             </CardBody>
           </Card>
@@ -303,60 +255,94 @@ export default async function CartridgesHubPage({
       {/* ── Inventory view ───────────────────────────────────── */}
       {view === 'inventory' && (
         batches && batches.length > 0 ? (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="border-b border-gray-200 text-left text-gray-600">
-                <tr>
-                  <th className="py-2 pr-3">Code</th>
-                  <th className="py-2 pr-3">Plant</th>
-                  <th className="py-2 pr-3">Total</th>
-                  <th className="py-2 pr-3">Stock</th>
-                  <th className="py-2 pr-3">In use</th>
-                  <th className="py-2 pr-3">Done</th>
-                  <th className="py-2 pr-3">Produced</th>
-                  <th className="py-2 pr-3"></th>
-                </tr>
-              </thead>
-              <tbody>
-                {batches.map((b) => {
-                  const c = (s: string) => b.cartridges.filter((x) => x.status === s).length;
-                  return (
-                    <tr key={b.id} className="border-b border-gray-100 hover:bg-gray-50 align-top">
-                      <td className="py-2 pr-3 font-mono text-xs">
-                        {b.code}
-                        {b.printCount > 1 && (
-                          <span
-                            title={`Reprinted ${b.printCount}× — duplicate physical stickers may exist`}
-                            className="ml-1.5 inline-block rounded bg-amber-100 text-amber-800 px-1.5 py-0.5 text-[10px] font-semibold align-middle"
+          <Card className="overflow-hidden">
+            <div className="hidden md:block">
+              <table className="w-full text-sm">
+                <caption className="sr-only">Cartridge batches, newest first</caption>
+                <thead className="bg-gray-50 text-left text-gray-600">
+                  <tr>
+                    <th scope="col" className="px-4 py-2 font-medium">Code</th>
+                    <th scope="col" className="px-4 py-2 font-medium">Plant</th>
+                    <th scope="col" className="px-4 py-2 font-medium text-right">Total</th>
+                    <th scope="col" className="px-4 py-2 font-medium text-right">In stock</th>
+                    <th scope="col" className="px-4 py-2 font-medium text-right">In use</th>
+                    <th scope="col" className="px-4 py-2 font-medium text-right">Completed</th>
+                    <th scope="col" className="hidden lg:table-cell px-4 py-2 font-medium">Produced</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {batches.map((b) => {
+                    const c = (s: string) => b.cartridges.filter((x) => x.status === s).length;
+                    return (
+                      <tr key={b.id} className="hover:bg-gray-50 focus-within:bg-gray-50 align-top">
+                        <td className="px-4 py-2.5 font-mono text-xs">
+                          <Link
+                            href={`/admin/cartridges/batch/${b.id}`}
+                            className="rounded font-semibold text-brand-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
                           >
-                            ⚠ {b.printCount}×
-                          </span>
-                        )}
-                        {b.notes && (
-                          <span className="block font-sans text-[11px] text-gray-500 mt-0.5 whitespace-pre-line break-words max-w-[16rem]">{b.notes}</span>
-                        )}
-                      </td>
-                      <td className="py-2 pr-3">{b.plantType.name}</td>
-                      <td className="py-2 pr-3">{b.totalCount}</td>
-                      <td className="py-2 pr-3 text-blue-700">{c('STOCK')}</td>
-                      <td className="py-2 pr-3 text-emerald-700">{c('IN_USE')}</td>
-                      <td className="py-2 pr-3 text-gray-500">{c('COMPLETED')}</td>
-                      <td className="py-2 pr-3 text-gray-500 text-xs">{fmtDate(b.producedAt)}</td>
-                      <td className="py-2 pr-3">
-                        <Link href={`/admin/cartridges/batch/${b.id}`} className="text-brand-600 hover:underline">
-                          Open →
-                        </Link>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                            {b.code}
+                          </Link>
+                          {b.printCount > 1 && (
+                            <span className="ml-1.5 inline-block rounded bg-amber-100 text-amber-800 px-1.5 py-0.5 text-xs font-semibold align-middle">
+                              ⚠ reprinted {b.printCount}×
+                            </span>
+                          )}
+                          {b.notes && (
+                            <span className="block font-sans text-xs text-gray-500 mt-0.5 whitespace-pre-line break-words max-w-[16rem]">{b.notes}</span>
+                          )}
+                        </td>
+                        <td className="px-4 py-2.5">{b.plantType.name}</td>
+                        <td className="px-4 py-2.5 text-right tabular-nums">{b.totalCount}</td>
+                        <td className="px-4 py-2.5 text-right tabular-nums text-blue-800">{c('STOCK')}</td>
+                        <td className="px-4 py-2.5 text-right tabular-nums text-emerald-800">{c('IN_USE')}</td>
+                        <td className="px-4 py-2.5 text-right tabular-nums text-gray-600">{c('COMPLETED')}</td>
+                        <td className="hidden lg:table-cell px-4 py-2.5 text-gray-500 text-xs tabular-nums whitespace-nowrap">{fmtDate(b.producedAt)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            <ul className="md:hidden divide-y divide-gray-100">
+              {batches.map((b) => {
+                const c = (s: string) => b.cartridges.filter((x) => x.status === s).length;
+                return (
+                  <li key={b.id}>
+                    <Link
+                      href={`/admin/cartridges/batch/${b.id}`}
+                      className="block p-4 min-h-11 active:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-500"
+                    >
+                      <div className="flex items-baseline justify-between gap-3">
+                        <span className="font-mono font-medium text-gray-900">{b.code}</span>
+                        <span className="shrink-0 text-sm font-medium tabular-nums text-gray-900">
+                          {b.totalCount} total
+                        </span>
+                      </div>
+                      <div className="mt-1 text-xs text-gray-500 tabular-nums">
+                        {b.plantType.name} · {c('STOCK')} in stock · {c('IN_USE')} in use ·{' '}
+                        {fmtDate(b.producedAt)}
+                      </div>
+                      {b.printCount > 1 && (
+                        <div className="mt-1 text-xs font-semibold text-amber-800">
+                          ⚠ reprinted {b.printCount}× — duplicate stickers may exist
+                        </div>
+                      )}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </Card>
         ) : (
           <Card>
             <CardBody>
-              <div className="text-gray-500 text-center py-8">No batches produced yet.</div>
+              <div className="text-gray-700 text-center py-8">
+                <p>No batches produced yet.</p>
+                <p className="mt-1 text-sm text-gray-500">
+                  Produce a batch to get a printable sheet of ArUco stickers.
+                </p>
+              </div>
             </CardBody>
           </Card>
         )
@@ -365,67 +351,16 @@ export default async function CartridgesHubPage({
       {/* ── Completed view ───────────────────────────────────── */}
       {view === 'completed' && (
         completedWithPhotos && completedWithPhotos.length > 0 ? (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="border-b border-gray-200 text-left text-gray-600">
-                <tr>
-                  <th className="py-2 pr-3">Device</th>
-                  <th className="py-2 pr-3">Batch</th>
-                  <th className="py-2 pr-3">Plant</th>
-                  <th className="py-2 pr-3">Planted</th>
-                  <th className="py-2 pr-3">Ended</th>
-                  <th className="py-2 pr-3">Harvest</th>
-                  <th className="py-2 pr-3">Photo</th>
-                  <th className="py-2 pr-3 w-[26rem]">Notes</th>
-                </tr>
-              </thead>
-              <tbody>
-                {completedWithPhotos.map((c) => {
-                  const plantedAt = c.firstSeenAt ?? c.batch.producedAt;
-                  const plantedSource = c.firstSeenAt ? 'seen' : 'produced';
-                  const deviceLabel = c.firstSeenDeviceName
-                    ?? (c.firstSeenDeviceId != null ? `#${c.firstSeenDeviceId}` : '—');
-                  return (
-                    <tr key={c.id} className="border-b border-gray-100 hover:bg-gray-50 align-top">
-                      <td className="py-2 pr-3 text-gray-800">
-                        {deviceLabel}
-                        {c.firstSeenSlot != null && (
-                          <span className="block text-[10px] text-gray-400 uppercase">slot {c.firstSeenSlot}</span>
-                        )}
-                      </td>
-                      <td className="py-2 pr-3 font-mono text-xs text-gray-700">
-                        {c.batch.code}
-                        {c.batch.notes && (
-                          <span className="block font-sans text-[11px] text-gray-500 mt-0.5 whitespace-pre-line break-words max-w-[14rem]">{c.batch.notes}</span>
-                        )}
-                      </td>
-                      <td className="py-2 pr-3">{c.plantType.name}</td>
-                      <td className="py-2 pr-3 text-gray-600 text-xs">
-                        {fmtDate(plantedAt)}
-                        <span className="block text-[10px] text-gray-400 uppercase">{plantedSource}</span>
-                      </td>
-                      <td className="py-2 pr-3 text-gray-600 text-xs">
-                        {c.completedAt ? fmtDate(c.completedAt) : '—'}
-                      </td>
-                      <td className="py-2 pr-3 align-top">
-                        <HarvestCell cartridgeId={c.id} initial={c.harvestGrams} />
-                      </td>
-                      <td className="py-2 pr-3">
-                        <PhotoCell photos={c.photos} label={`${deviceLabel} · ${c.plantType.name}`} />
-                      </td>
-                      <td className="py-2 pr-3 align-top">
-                        <NotesCell cartridgeId={c.id} initial={c.experimentNotes} />
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          <CycleList rows={completedWithPhotos} kind="completed" />
         ) : (
           <Card>
             <CardBody>
-              <div className="text-gray-500 text-center py-8">No completed cycles yet.</div>
+              <div className="text-gray-700 text-center py-8">
+                <p>No completed cycles yet.</p>
+                <p className="mt-1 text-sm text-gray-500">
+                  A cycle lands here when the device reports it finished.
+                </p>
+              </div>
             </CardBody>
           </Card>
         )
@@ -435,26 +370,37 @@ export default async function CartridgesHubPage({
       {view === 'produce' && plantTypes && (
         <Card>
           <CardBody>
-            <div className="font-display font-semibold text-lg mb-3">Produce new batch</div>
-            <form action={produceBatch} className="grid sm:grid-cols-[1fr_120px_auto] gap-3 items-end">
-              <label className="block">
-                <span className="block text-xs font-semibold text-gray-600 uppercase tracking-wide mb-1">Plant type</span>
-                <select name="plantTypeId" required className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-brand-500 focus:ring-1 focus:ring-brand-500">
+            <h2 className="font-display font-semibold text-lg mb-3">Produce new batch</h2>
+            <form action={produceBatch} className="grid sm:grid-cols-[1fr_120px_auto] gap-3 sm:gap-4 items-end">
+              <div>
+                <Label htmlFor="plantTypeId">Plant type</Label>
+                <Select id="plantTypeId" name="plantTypeId" required defaultValue="">
                   <option value="">— Select —</option>
                   {plantTypes.map((p) => (
                     <option key={p.id} value={p.id}>{p.name} ({p.category.toLowerCase()})</option>
                   ))}
-                </select>
-              </label>
-              <label className="block">
-                <span className="block text-xs font-semibold text-gray-600 uppercase tracking-wide mb-1">Count</span>
-                <input name="count" type="number" min="1" max="256" defaultValue="2" required className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-brand-500 focus:ring-1 focus:ring-brand-500" />
-              </label>
-              <Button type="submit" size="md">Produce + PDF</Button>
-              <label className="block sm:col-span-3">
-                <span className="block text-xs font-semibold text-gray-600 uppercase tracking-wide mb-1">Notes (optional)</span>
-                <input name="notes" type="text" placeholder="seed lot, supplier, etc." className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-brand-500 focus:ring-1 focus:ring-brand-500" />
-              </label>
+                </Select>
+              </div>
+              <div>
+                <Label htmlFor="count">Count</Label>
+                <Input
+                  id="count"
+                  name="count"
+                  type="number"
+                  inputMode="numeric"
+                  step="1"
+                  min="1"
+                  max="256"
+                  defaultValue="2"
+                  required
+                  className="tabular-nums"
+                />
+              </div>
+              <SubmitButton pendingLabel="Producing…">Produce + PDF</SubmitButton>
+              <div className="sm:col-span-3">
+                <Label htmlFor="batchNotes">Notes (optional)</Label>
+                <Input id="batchNotes" name="notes" type="text" placeholder="Seed lot, supplier, etc." />
+              </div>
             </form>
             <p className="text-xs text-gray-500 mt-2">
               After producing, you'll be redirected to the batch page for a printable A4 sheet of 32 ArUco stickers (3×3 cm each).
@@ -463,5 +409,172 @@ export default async function CartridgesHubPage({
         </Card>
       )}
     </div>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// The §5 dual pattern for the Active and Completed cycle lists.
+//
+// This is the surface used standing in the growing room on a 390 px screen, so
+// the old eight-column table (a 26 rem notes column, a photo cell, ~1100 px of
+// minimum width inside an overflow-x-auto) is the desktop half only. Below
+// `md:` the same rows render as cards: device · slot and plant bold, the day
+// count as the one big number, planted date as context, and harvest grams and
+// notes as full-width labelled fields — no sideways scrolling to reach the
+// field you came to type into, and no row identity scrolled off the left edge.
+// ─────────────────────────────────────────────────────────────────────────────
+type CycleRow = {
+  id: string;
+  firstSeenAt: Date | null;
+  firstSeenDeviceName: string | null;
+  firstSeenDeviceId: number | null;
+  firstSeenSlot: number | null;
+  completedAt?: Date | null;
+  experimentNotes: string | null;
+  harvestGrams: number | null;
+  plantType: { name: string };
+  batch: { code: string; producedAt: Date; notes: string | null };
+  photos: CyclePhoto[];
+};
+
+function CycleList({ rows, kind }: { rows: CycleRow[]; kind: 'active' | 'completed' }) {
+  const isActive = kind === 'active';
+
+  const describe = (c: CycleRow) => {
+    const plantedAt = c.firstSeenAt ?? c.batch.producedAt;
+    return {
+      plantedAt,
+      plantedSource: c.firstSeenAt ? 'first seen' : 'produced',
+      dayN: plantedAt
+        ? Math.floor(
+            ((isActive ? Date.now() : (c.completedAt ?? new Date()).getTime()) -
+              plantedAt.getTime()) /
+              86400000,
+          ) + 1
+        : null,
+      deviceLabel:
+        c.firstSeenDeviceName ?? (c.firstSeenDeviceId != null ? `#${c.firstSeenDeviceId}` : '—'),
+    };
+  };
+
+  return (
+    <Card className="overflow-hidden">
+      {/* Desktop: table. Six columns at md:, the photo as a seventh at lg:. */}
+      <div className="hidden md:block">
+        <table className="w-full text-sm">
+          <caption className="sr-only">
+            {isActive ? 'Running cycles, grouped by device' : 'Completed cycles, newest first'}
+          </caption>
+          <thead className="bg-gray-50 text-left text-gray-600">
+            <tr>
+              <th scope="col" className="px-4 py-2 font-medium">Device · slot</th>
+              <th scope="col" className="px-4 py-2 font-medium">Batch</th>
+              <th scope="col" className="px-4 py-2 font-medium">Plant</th>
+              <th scope="col" className="px-4 py-2 font-medium">Planted</th>
+              <th scope="col" className="px-4 py-2 font-medium text-right">
+                {isActive ? 'Day' : 'Ended'}
+              </th>
+              <th scope="col" className="px-4 py-2 font-medium">Harvest</th>
+              <th scope="col" className="hidden lg:table-cell px-4 py-2 font-medium">Photo</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-gray-100">
+            {rows.map((c) => {
+              const { plantedAt, plantedSource, dayN, deviceLabel } = describe(c);
+              return (
+                <Fragment key={c.id}>
+                  <tr className="hover:bg-gray-50 focus-within:bg-gray-50 align-top">
+                    <td className="px-4 py-2.5 text-gray-900 font-medium whitespace-nowrap">
+                      {deviceLabel}
+                      {c.firstSeenSlot != null && (
+                        <span className="block text-sm font-normal text-gray-500 tabular-nums">
+                          Slot {c.firstSeenSlot}
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-4 py-2.5 font-mono text-xs text-gray-700">
+                      {c.batch.code}
+                      {c.batch.notes && (
+                        <span className="block font-sans text-xs text-gray-500 mt-0.5 whitespace-pre-line break-words max-w-[14rem]">
+                          {c.batch.notes}
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-4 py-2.5 text-gray-900">{c.plantType.name}</td>
+                    <td className="px-4 py-2.5 text-gray-700 text-xs whitespace-nowrap tabular-nums">
+                      {fmtDate(plantedAt)}
+                      <span className="block text-xs text-gray-500">{plantedSource}</span>
+                    </td>
+                    <td className="px-4 py-2.5 text-right text-gray-900 font-semibold tabular-nums whitespace-nowrap">
+                      {isActive
+                        ? dayN ?? '—'
+                        : c.completedAt
+                        ? fmtDate(c.completedAt)
+                        : '—'}
+                    </td>
+                    <td className="px-4 py-2.5">
+                      <HarvestCell cartridgeId={c.id} initial={c.harvestGrams} />
+                    </td>
+                    <td className="hidden lg:table-cell px-4 py-2.5">
+                      <PhotoCell photos={c.photos} label={`${deviceLabel} · ${c.plantType.name}`} />
+                    </td>
+                  </tr>
+                  {/* Notes are a panel, not a column (§5): their own full-width row. */}
+                  <tr className="hover:bg-gray-50">
+                    <td colSpan={7} className="px-4 pb-3 pt-0">
+                      <NotesCell
+                        cartridgeId={c.id}
+                        initial={c.experimentNotes}
+                        label={`Notes for ${deviceLabel} · ${c.plantType.name}`}
+                      />
+                    </td>
+                  </tr>
+                </Fragment>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Mobile: one card per cycle. */}
+      <ul className="md:hidden divide-y divide-gray-100">
+        {rows.map((c) => {
+          const { plantedAt, plantedSource, dayN, deviceLabel } = describe(c);
+          return (
+            <li key={c.id} className="p-4">
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="font-medium text-gray-900">
+                  {deviceLabel}
+                  {c.firstSeenSlot != null && (
+                    <span className="text-gray-700"> · slot {c.firstSeenSlot}</span>
+                  )}
+                  <span className="block text-sm text-gray-700">{c.plantType.name}</span>
+                </span>
+                <span className="shrink-0 text-right">
+                  <span className="block font-display text-2xl font-bold leading-none tabular-nums text-gray-900">
+                    {isActive ? dayN ?? '—' : c.completedAt ? fmtDate(c.completedAt) : '—'}
+                  </span>
+                  <span className="block text-xs text-gray-500">{isActive ? 'day' : 'ended'}</span>
+                </span>
+              </div>
+              <div className="mt-1 text-xs text-gray-500 tabular-nums">
+                Planted {fmtDate(plantedAt)} ({plantedSource}) · {c.batch.code}
+              </div>
+
+              <div className="mt-3 space-y-3">
+                <HarvestCell cartridgeId={c.id} initial={c.harvestGrams} showLabel />
+                <NotesCell cartridgeId={c.id} initial={c.experimentNotes} showLabel />
+                {c.photos.length > 0 && (
+                  <div>
+                    <span className="block text-sm font-medium text-neutral-700 mb-1.5">Photo</span>
+                    <PhotoCell photos={c.photos} label={`${deviceLabel} · ${c.plantType.name}`} />
+                  </div>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </Card>
   );
 }

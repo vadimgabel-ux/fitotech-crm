@@ -4,6 +4,7 @@ import { Card, CardBody } from '@/components/ui/Card';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { HarvestForm, type HarvestFormInitial } from '../../HarvestForm';
 import { DeleteButton } from '../../DeleteButton';
+import { luxDateInputValue } from '@/lib/date';
 
 export const dynamic = 'force-dynamic';
 
@@ -37,11 +38,11 @@ export default async function EditHarvestPage({ params }: { params: Promise<{ id
     shelfId: record.shelfId,
     plantTypeId: record.plantTypeId,
     weightKg: (record.weightGrams / 1000).toFixed(3),
-    harvestedAt: record.harvestedAt.toISOString().slice(0, 10),
+    harvestedAt: luxDateInputValue(record.harvestedAt),
     notes: record.notes,
   };
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = luxDateInputValue();
 
   return (
     <div className="max-w-lg mx-auto">

@@ -30,11 +30,13 @@ export function MarketingNav() {
         <Link
           key={t.href}
           href={t.href}
+          aria-current={isActive(t.href) ? 'page' : undefined}
           className={cn(
-            'px-3.5 py-2 text-sm font-medium -mb-px border-b-2 transition-colors',
+            'inline-flex items-center min-h-11 px-4 text-sm font-medium -mb-px border-b-2 motion-safe:transition-colors',
+            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500',
             isActive(t.href)
               ? 'border-brand-600 text-brand-700'
-              : 'border-transparent text-neutral-500 hover:text-brand-600',
+              : 'border-transparent text-neutral-600 hover:text-brand-700',
           )}
         >
           {t.label}

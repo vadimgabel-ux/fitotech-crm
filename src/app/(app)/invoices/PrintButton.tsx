@@ -50,7 +50,7 @@ export function PrintButton({ pdfUrl }: { pdfUrl: string }) {
 
   return (
     <Button type="button" onClick={handlePrint} variant="secondary" size="md" disabled={loading}>
-      {loading ? 'Открываем печать…' : 'Print'}
+      {loading ? 'Opening the print dialog…' : 'Print'}
     </Button>
   );
 }

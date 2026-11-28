@@ -101,7 +101,8 @@ export default async function CalendarPage({
   const prev = ym(new Date(year, month - 1, 1));
   const next = ym(new Date(year, month + 1, 1));
   const monthLabel = monthStart.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
-  const navBtn = 'inline-flex items-center h-8 px-3 rounded-full text-xs font-semibold border border-neutral-200 text-neutral-700 hover:border-brand-400 hover:text-brand-700';
+  const navBtn =
+  'inline-flex items-center min-h-11 px-4 rounded-full text-sm font-semibold border border-neutral-200 text-neutral-700 hover:border-brand-400 hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2';
 
   return (
     <div>
@@ -120,7 +121,7 @@ export default async function CalendarPage({
       <Card className="p-2 sm:p-3">
         <div className="grid grid-cols-7 gap-px mb-1">
           {WEEKDAYS.map((d) => (
-            <div key={d} className="text-[11px] font-semibold uppercase tracking-wide text-neutral-400 text-center py-1">{d}</div>
+            <div key={d} className="text-xs font-semibold uppercase tracking-wide text-neutral-600 text-center py-1">{d}</div>
           ))}
         </div>
         <div className="grid grid-cols-7 gap-1">
@@ -139,7 +140,7 @@ export default async function CalendarPage({
                   isToday && 'ring-2 ring-brand-400',
                 )}
               >
-                <div className={cn('text-[11px] font-semibold mb-1', isToday ? 'text-brand-700' : inMonth ? 'text-neutral-500' : 'text-neutral-300')}>
+                <div className={cn('text-xs font-semibold mb-1', isToday ? 'text-brand-700' : inMonth ? 'text-neutral-500' : 'text-neutral-500')}>
                   {d.getDate()}
                 </div>
                 <div className="space-y-1">
@@ -147,7 +148,7 @@ export default async function CalendarPage({
                     const m = channelMeta(c.channel);
                     const inner = (
                       <span
-                        className={cn('flex items-center gap-1 px-1 py-0.5 rounded text-[10px] font-medium border truncate', m.accent, c.auto && 'opacity-60')}
+                        className={cn('flex items-center gap-1 px-1 py-0.5 rounded text-xs font-medium border truncate', m.accent, c.auto && 'opacity-60')}
                         title={c.auto ? 'Auto-sent by email autopilot' : undefined}
                       >
                         <span className="shrink-0">{c.auto ? '⚙' : m.icon}</span>
@@ -161,7 +162,7 @@ export default async function CalendarPage({
                     );
                   })}
                   {chips.length > shown.length && (
-                    <div className="text-[10px] text-neutral-400 pl-1">+{chips.length - shown.length} more</div>
+                    <div className="text-xs text-neutral-600 pl-1">+{chips.length - shown.length} more</div>
                   )}
                 </div>
               </div>
@@ -170,7 +171,7 @@ export default async function CalendarPage({
         </div>
       </Card>
 
-      <p className="text-[11px] text-neutral-400 mt-3">
+      <p className="text-xs text-neutral-600 mt-3">
         <span className="opacity-60">⚙</span> = email autopilot sends it automatically. Only dated items appear here;
         undated outreach (sent by hand at your own pace) lives under{' '}
         <Link href="/marketing/today" className="text-brand-700 hover:underline">Today → Ready to send</Link>.

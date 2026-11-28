@@ -4,6 +4,7 @@ import { Card, CardBody } from '@/components/ui/Card';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { loadCompanySettings } from '@/lib/invoice';
 import { InvoiceBuilder, type InvoiceInitial } from '../../InvoiceBuilder';
+import { luxDateInputValue } from '@/lib/date';
 
 export const dynamic = 'force-dynamic';
 
@@ -40,16 +41,16 @@ export default async function EditInvoicePage({
 
   if (!invoice) notFound();
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = luxDateInputValue();
   const due = new Date();
   due.setDate(due.getDate() + company.defaultPaymentDays);
-  const defaultDueAt = due.toISOString().slice(0, 10);
+  const defaultDueAt = luxDateInputValue(due);
 
   const initial: InvoiceInitial = {
     id: invoice.id,
     clientId: invoice.clientId,
-    issuedAt: invoice.issuedAt.toISOString().slice(0, 10),
-    dueAt: invoice.dueAt ? invoice.dueAt.toISOString().slice(0, 10) : '',
+    issuedAt: luxDateInputValue(invoice.issuedAt),
+    dueAt: invoice.dueAt ? luxDateInputValue(invoice.dueAt) : '',
     notes: invoice.notes ?? '',
     items: invoice.items.map((it) => ({
       productId: it.productId,

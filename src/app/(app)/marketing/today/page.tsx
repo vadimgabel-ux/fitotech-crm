@@ -182,14 +182,15 @@ export default async function TodayPage({
               key={f.key}
               href={f.key === 'all' ? '/marketing/today' : `/marketing/today?channel=${f.key}`}
               className={cn(
-                'inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-xs font-semibold border transition-colors',
+                'inline-flex items-center gap-1.5 min-h-11 px-4 rounded-full text-sm font-semibold border motion-safe:transition-colors',
+                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2',
                 active
                   ? 'bg-brand-600 text-white border-brand-600'
                   : 'bg-white text-neutral-600 border-neutral-200 hover:border-brand-300',
               )}
             >
               {f.label}
-              {f.key !== 'all' && <span className={cn('tabular-nums', active ? 'text-white/80' : 'text-neutral-400')}>{n}</span>}
+              {f.key !== 'all' && <span className={cn('tabular-nums', active ? 'text-white/80' : 'text-neutral-600')}>{n}</span>}
             </Link>
           );
         })}
@@ -226,13 +227,13 @@ export default async function TodayPage({
                       return (
                         <div key={g}>
                           <div className="flex items-center gap-2 mb-1.5">
-                            <span className={`inline-flex items-center justify-center w-5 h-5 rounded text-[10px] font-bold border ${m.accent}`}>{m.icon}</span>
+                            <span className={`inline-flex items-center justify-center w-5 h-5 rounded text-xs font-bold border ${m.accent}`}>{m.icon}</span>
                             <span className="text-xs font-semibold text-neutral-600">{m.label}</span>
-                            <span className="text-[11px] text-neutral-400">
+                            <span className="text-xs text-neutral-600">
                               · {expanded || !isOutreach ? `${list.length} ready` : `${doneToday}/${quota} done today`}
                             </span>
                             {m.focusHref && (
-                              <Link href={m.focusHref} className="ml-auto text-[11px] text-brand-700 hover:underline">focused view →</Link>
+                              <Link href={m.focusHref} className="ml-auto text-xs text-brand-700 hover:underline">focused view →</Link>
                             )}
                           </div>
                           {shown.length > 0 ? (
@@ -241,14 +242,14 @@ export default async function TodayPage({
                                 {shown.map(renderRow)}
                               </ul>
                               {!expanded && list.length > shown.length && (
-                                <div className="mt-1 text-[11px] text-neutral-400">
+                                <div className="mt-1 text-xs text-neutral-600">
                                   {shown.length} left for today · {list.length} in backlog —{' '}
                                   <Link href={`/marketing/today?channel=${g}&all=1`} className="text-brand-700 hover:underline">show all</Link>
                                 </div>
                               )}
                             </>
                           ) : (
-                            <div className="flex items-center gap-2 px-3 py-2.5 text-[13px] text-emerald-700 bg-emerald-50/60 border border-emerald-100 rounded-xl">
+                            <div className="flex items-center gap-2 px-3 py-2.5 text-sm text-emerald-700 bg-emerald-50/60 border border-emerald-100 rounded-xl">
                               ✓ {m.label} done for today{doneToday ? ` — ${doneToday} sent` : ''}.
                               {list.length > 0 && (
                                 <Link href={`/marketing/today?channel=${g}&all=1`} className="ml-auto text-brand-700 hover:underline">do more →</Link>
@@ -266,7 +267,7 @@ export default async function TodayPage({
             return (
               <section key={bk}>
                 <h2 className={cn('text-xs font-bold uppercase tracking-wide mb-2', bk === 'overdue' ? 'text-red-600' : 'text-neutral-500')}>
-                  {DATE_BUCKET_LABEL[bk]} <span className="text-neutral-400 font-normal">· {items.length}</span>
+                  {DATE_BUCKET_LABEL[bk]} <span className="text-neutral-600 font-normal">· {items.length}</span>
                 </h2>
                 <ul className="divide-y divide-neutral-100 rounded-xl border border-neutral-100 bg-white">
                   {items.map(renderRow)}

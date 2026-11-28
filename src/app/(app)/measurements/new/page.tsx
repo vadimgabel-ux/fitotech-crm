@@ -2,6 +2,7 @@ import { prisma } from '@/lib/prisma';
 import { Card, CardBody } from '@/components/ui/Card';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { MeasurementForm } from '../MeasurementForm';
+import { luxDateTimeInputValue } from '@/lib/date';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,7 +16,7 @@ export default async function NewMeasurementPage() {
   // Default to "now" in a format compatible with datetime-local
   const now = new Date();
   now.setSeconds(0, 0);
-  const nowLocal = now.toISOString().slice(0, 16);
+  const nowLocal = luxDateTimeInputValue(now);
 
   return (
     <div className="max-w-lg mx-auto">

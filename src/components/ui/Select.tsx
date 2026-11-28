@@ -8,7 +8,8 @@ export const Select = forwardRef<HTMLSelectElement, Props>(({ className, ...prop
     ref={ref}
     className={cn(
       'w-full h-11 px-3 pr-8 rounded-lg border border-neutral-300 bg-white text-[15px]',
-      'focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500',
+      'focus:outline-none focus:border-brand-500',
+      'focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1',
       'disabled:bg-neutral-50 disabled:text-neutral-500',
       className,
     )}

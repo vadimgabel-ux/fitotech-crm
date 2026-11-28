@@ -40,10 +40,10 @@
     @apply bg-white/70 backdrop-blur-xl border border-white/20 shadow-lg;
   }
 
-  .gradient-text {
-    @apply bg-clip-text text-transparent bg-gradient-to-r from-brand-600 to-emerald-500;
-  }
-
+  /* Decorative fill only — never behind text. White on brand-600 is 3.30:1 and
+     white on emerald-500 is 2.54:1, so the old `.gradient-text` (the same ramp
+     clipped to text) washed page titles out at 3.30 → 2.54:1 and has been
+     retired. An accented title is `text-brand-800` (7.13:1). */
   .brand-gradient {
     @apply bg-gradient-to-r from-brand-600 to-emerald-500;
   }

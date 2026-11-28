@@ -1,20 +1,34 @@
 'use client';
 
-import { Button } from '@/components/ui/Button';
+import { ConfirmSubmitButton } from '@/components/ui/ConfirmDialog';
 import { deleteMeasurement } from './actions';
 
-export function DeleteMeasurementButton({ id }: { id: string }) {
+export function DeleteMeasurementButton({ id, what }: { id: string; what?: string }) {
   return (
-    <form
-      action={deleteMeasurement}
-      onSubmit={(e) => {
-        if (!confirm('Delete this measurement?')) e.preventDefault();
-      }}
-    >
+    <form action={deleteMeasurement}>
       <input type="hidden" name="id" value={id} />
-      <Button type="submit" variant="danger" size="md">
+      <ConfirmSubmitButton
+        variant="danger"
+        title="Delete this measurement?"
+        consequence={
+          <>
+            {what ? (
+              <>
+                The reading <strong className="font-semibold">{what}</strong> is removed
+              </>
+            ) : (
+              <>This pH and PPM reading is removed</>
+            )}{' '}
+            from the log. <strong className="font-semibold">This cannot be undone.</strong> Edit it
+            instead if a value was mistyped.
+          </>
+        }
+        confirmLabel="Delete reading"
+        cancelLabel="Keep the reading"
+        pendingLabel="Deleting…"
+      >
         Delete
-      </Button>
+      </ConfirmSubmitButton>
     </form>
   );
 }

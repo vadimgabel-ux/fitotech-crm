@@ -1,8 +1,10 @@
+import { Fragment } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { prisma } from '@/lib/prisma';
 import { requireUser } from '@/lib/session';
 import { Button } from '@/components/ui/Button';
+import { ConfirmSubmitButton } from '@/components/ui/ConfirmDialog';
 import { Card, CardBody } from '@/components/ui/Card';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { fmtDate } from '@/lib/date';
@@ -21,6 +23,16 @@ const statusBadge: Record<string, string> = {
   COMPLETED: 'bg-gray-100 text-gray-700',
   EXPIRED:   'bg-orange-100 text-orange-800',
   RECALLED:  'bg-rose-100 text-rose-800',
+};
+
+// The user sees words, not database enums (ui-guidelines §10).
+const STATUS_LABEL: Record<string, string> = {
+  STOCK: 'In stock',
+  SOLD: 'Sold',
+  IN_USE: 'In use',
+  COMPLETED: 'Completed',
+  EXPIRED: 'Expired',
+  RECALLED: 'Recalled',
 };
 
 export default async function BatchDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -61,7 +73,11 @@ export default async function BatchDetailPage({ params }: { params: Promise<{ id
         actions={
           <>
             <PrintDirectAllButton signedBaseUrl={signedPngUrl} count={batch.cartridges.length} />
-            <Link href="/print-helper" className="text-xs text-gray-500 hover:text-brand-600 self-center" title="Как установить PrintLabel.app">
+            <Link
+              href="/print-helper"
+              className="inline-flex items-center justify-center min-h-11 min-w-11 rounded-full text-sm text-gray-600 hover:text-brand-700 self-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+              aria-label="How to install PrintLabel.app"
+            >
               (?)
             </Link>
             <PrintStickersButton
@@ -116,46 +132,97 @@ export default async function BatchDetailPage({ params }: { params: Promise<{ id
         </div>
       )}
 
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="border-b border-gray-200 text-left text-gray-600">
-            <tr>
-              <th className="py-2 pr-3">Status</th>
-              <th className="py-2 pr-3">Valid until</th>
-              <th className="py-2 pr-3">Sold to</th>
-              <th className="py-2 pr-3">First seen</th>
-              <th className="py-2 pr-3">Device · slot</th>
-              <th className="py-2 pr-3">Completed</th>
-              <th className="py-2 pr-3 w-[24rem]">Notes</th>
-            </tr>
-          </thead>
-          <tbody>
-            {batch.cartridges.map((c) => {
-              const expired = c.expiresAt && c.expiresAt < new Date() && c.status !== 'IN_USE' && c.status !== 'COMPLETED';
-              return (
-              <tr key={c.id} className="border-b border-gray-100 hover:bg-gray-50">
-                <td className="py-2 pr-3">
-                  <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${statusBadge[c.status] || 'bg-gray-100'}`}>
-                    {c.status}
-                  </span>
-                </td>
-                <td className={`py-2 pr-3 text-xs ${expired ? 'text-rose-700 font-semibold' : 'text-gray-600'}`}>
-                  {c.expiresAt ? fmtDate(c.expiresAt) : '—'}{expired ? ' ⚠' : ''}
-                </td>
-                <td className="py-2 pr-3">
-                  {c.soldToClient ? <Link href={`/clients/${c.soldToClient.id}/edit`} className="text-brand-600 hover:underline">{c.soldToClient.name}</Link> : <span className="text-gray-400">—</span>}
-                </td>
-                <td className="py-2 pr-3 text-gray-500 text-xs">{c.firstSeenAt ? fmtDate(c.firstSeenAt) : '—'}</td>
-                <td className="py-2 pr-3 text-gray-500 text-xs">{c.firstSeenDeviceId != null ? `D${c.firstSeenDeviceId} · slot ${c.firstSeenSlot}` : '—'}</td>
-                <td className="py-2 pr-3 text-gray-500 text-xs">{c.completedAt ? fmtDate(c.completedAt) : '—'}</td>
-                <td className="py-2 pr-3 align-top">
-                  <NotesCell cartridgeId={c.id} initial={c.experimentNotes} />
-                </td>
+      {/* Desktop: the table. Mobile: one card per cartridge, because at 390 px
+          the seven columns were a 1000 px sideways scroll with the status
+          scrolled off the left edge. (ui-guidelines §5) */}
+      <Card className="overflow-hidden">
+        <div className="hidden md:block overflow-x-auto">
+          <table className="w-full text-sm">
+            <caption className="sr-only">
+              Cartridges in batch {batch.code}, by ArUco pair
+            </caption>
+            <thead className="bg-gray-50 border-b border-gray-200 text-left text-gray-600">
+              <tr>
+                <th scope="col" className="px-4 py-2 font-medium">Status</th>
+                <th scope="col" className="px-4 py-2 font-medium">Valid until</th>
+                <th scope="col" className="px-4 py-2 font-medium">Sold to</th>
+                <th scope="col" className="px-4 py-2 font-medium">First seen</th>
+                <th scope="col" className="px-4 py-2 font-medium">Device · slot</th>
+                <th scope="col" className="px-4 py-2 font-medium">Completed</th>
               </tr>
-            );})}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody className="divide-y divide-gray-100">
+              {batch.cartridges.map((c) => {
+                const expired = c.expiresAt && c.expiresAt < new Date() && c.status !== 'IN_USE' && c.status !== 'COMPLETED';
+                return (
+                  <Fragment key={c.id}>
+                    <tr className="hover:bg-gray-50 focus-within:bg-gray-50">
+                      <td className="px-4 py-2.5">
+                        <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${statusBadge[c.status] || 'bg-gray-100 text-gray-700'}`}>
+                          {STATUS_LABEL[c.status] ?? c.status}
+                        </span>
+                      </td>
+                      <td className={`px-4 py-2.5 text-xs tabular-nums whitespace-nowrap ${expired ? 'text-rose-700 font-semibold' : 'text-gray-600'}`}>
+                        {c.expiresAt ? fmtDate(c.expiresAt) : '—'}{expired ? ' ⚠ expired' : ''}
+                      </td>
+                      <td className="px-4 py-2.5">
+                        {c.soldToClient ? <Link href={`/clients/${c.soldToClient.id}/edit`} className="rounded text-brand-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500">{c.soldToClient.name}</Link> : <span className="text-gray-500">—</span>}
+                      </td>
+                      <td className="px-4 py-2.5 text-gray-500 text-xs tabular-nums whitespace-nowrap">{c.firstSeenAt ? fmtDate(c.firstSeenAt) : '—'}</td>
+                      <td className="px-4 py-2.5 text-gray-500 text-xs whitespace-nowrap">{c.firstSeenDeviceId != null ? `D${c.firstSeenDeviceId} · slot ${c.firstSeenSlot}` : '—'}</td>
+                      <td className="px-4 py-2.5 text-gray-500 text-xs tabular-nums whitespace-nowrap">{c.completedAt ? fmtDate(c.completedAt) : '—'}</td>
+                    </tr>
+                    {/* Long free text gets its own row rather than a 24 rem
+                        column — a panel is not a column (§5). */}
+                    <tr className="hover:bg-gray-50">
+                      <td colSpan={6} className="px-4 pb-3 pt-0">
+                        <NotesCell cartridgeId={c.id} initial={c.experimentNotes} label={`Notes for cartridge ${c.arucoIdL}/${c.arucoIdR}`} />
+                      </td>
+                    </tr>
+                  </Fragment>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+
+        <ul className="md:hidden divide-y divide-gray-100">
+          {batch.cartridges.map((c) => {
+            const expired = c.expiresAt && c.expiresAt < new Date() && c.status !== 'IN_USE' && c.status !== 'COMPLETED';
+            return (
+              <li key={c.id} className="p-4">
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${statusBadge[c.status] || 'bg-gray-100 text-gray-700'}`}>
+                    {STATUS_LABEL[c.status] ?? c.status}
+                  </span>
+                  <span className="shrink-0 text-sm font-medium text-gray-900 tabular-nums">
+                    {c.arucoIdL} / {c.arucoIdR}
+                  </span>
+                </div>
+                <div className="mt-1.5 text-xs text-gray-500 tabular-nums">
+                  {c.expiresAt ? `Valid until ${fmtDate(c.expiresAt)}` : 'No expiry'}
+                  {expired ? ' · ⚠ expired' : ''}
+                  {c.firstSeenDeviceId != null ? ` · D${c.firstSeenDeviceId} slot ${c.firstSeenSlot}` : ''}
+                </div>
+                {c.soldToClient && (
+                  <div className="mt-1 text-xs">
+                    <span className="text-gray-500">Sold to </span>
+                    <Link
+                      href={`/clients/${c.soldToClient.id}/edit`}
+                      className="inline-flex items-center min-h-11 rounded text-sm text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                    >
+                      {c.soldToClient.name}
+                    </Link>
+                  </div>
+                )}
+                <div className="mt-2">
+                  <NotesCell cartridgeId={c.id} initial={c.experimentNotes} label={`Notes for cartridge ${c.arucoIdL}/${c.arucoIdR}`} showLabel />
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </Card>
 
       {/* Manage batch — admin-only (recall/delete are destructive) */}
       {isAdmin && (() => {
@@ -170,21 +237,69 @@ export default async function BatchDetailPage({ params }: { params: Promise<{ id
               <div className="flex gap-3 flex-wrap">
                 {recallable > 0 && (
                   <form action={async () => { 'use server'; await recallBatch(batch.id); }}>
-                    <Button type="submit" variant="secondary" size="md">
-                      🚫 Recall {recallable} unused cartridges (STOCK + SOLD → RECALLED)
-                    </Button>
+                    <ConfirmSubmitButton
+                      variant="secondary"
+                      confirmVariant="primary"
+                      title={`Recall ${recallable} ${recallable === 1 ? 'cartridge' : 'cartridges'}?`}
+                      consequence={
+                        <>
+                          The {recallable} unused{' '}
+                          {recallable === 1 ? 'cartridge' : 'cartridges'} in{' '}
+                          <strong className="font-semibold">{batch.code}</strong> (in stock and sold)
+                          become <strong className="font-semibold">Recalled</strong>.{' '}
+                          {used > 0 && (
+                            <>
+                              The {used} already in use or completed{' '}
+                              {used === 1 ? 'is' : 'are'} untouched.{' '}
+                            </>
+                          )}
+                          This can be reversed by hand.
+                        </>
+                      }
+                      confirmLabel="Recall cartridges"
+                      cancelLabel="Keep them"
+                      pendingLabel="Recalling…"
+                    >
+                      Recall {recallable} unused {recallable === 1 ? 'cartridge' : 'cartridges'}
+                    </ConfirmSubmitButton>
                   </form>
                 )}
                 {canDelete ? (
                   <form action={async () => { 'use server'; await deleteBatch(batch.id); }}>
-                    <Button type="submit" variant="secondary" size="md">
-                      🗑️ Delete batch + {batch.cartridges.length} cartridges
-                    </Button>
+                    <ConfirmSubmitButton
+                      variant="secondary"
+                      title={`Delete batch ${batch.code}?`}
+                      consequence={
+                        <>
+                          This deletes batch{' '}
+                          <strong className="font-semibold">{batch.code}</strong> and all{' '}
+                          <strong className="font-semibold tabular-nums">
+                            {batch.cartridges.length}
+                          </strong>{' '}
+                          {batch.cartridges.length === 1 ? 'cartridge' : 'cartridges'} in it, with
+                          their notes and harvest weights.{' '}
+                          <strong className="font-semibold">This cannot be undone.</strong> Recall the
+                          batch instead to keep the history.
+                        </>
+                      }
+                      confirmLabel="Delete batch"
+                      cancelLabel="Keep the batch"
+                      pendingLabel="Deleting…"
+                    >
+                      Delete batch + {batch.cartridges.length}{' '}
+                      {batch.cartridges.length === 1 ? 'cartridge' : 'cartridges'}
+                    </ConfirmSubmitButton>
                   </form>
                 ) : (
-                  <Button variant="secondary" size="md" disabled title="Has used cartridges — recall instead">
-                    🗑️ Delete (disabled)
-                  </Button>
+                  <div>
+                    <Button variant="secondary" size="md" disabled>
+                      Delete batch
+                    </Button>
+                    <p className="mt-1 text-xs text-gray-600 max-w-prose">
+                      {used} of these cartridges are in use or completed, so the batch cannot be
+                      deleted. Recall the unused ones instead.
+                    </p>
+                  </div>
                 )}
               </div>
               <div className="text-xs text-gray-500 mt-3">

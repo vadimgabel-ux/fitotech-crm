@@ -51,7 +51,7 @@ export function PrintStickersButton({ url, count }: { url: string; count: number
 
   return (
     <Button size="md" onClick={handle} disabled={loading}>
-      {loading ? 'Открываем печать…' : `🏷️ Print ${count} stickers`}
+      {loading ? 'Opening the print dialog…' : `Print ${count} stickers`}
     </Button>
   );
 }

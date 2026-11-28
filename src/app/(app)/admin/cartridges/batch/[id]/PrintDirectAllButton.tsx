@@ -65,8 +65,8 @@ export function PrintDirectAllButton({
       type="button"
       onClick={handle}
       disabled={busy}
-      className="inline-flex items-center gap-2 rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-60"
-      title="Печать сразу на Brother PT-P700 — без диалога. Требует установленного PrintLabel.app."
+      className="inline-flex items-center gap-2 rounded-lg bg-brand-700 px-4 min-h-11 text-sm font-semibold text-white hover:bg-brand-800 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"
+      title="Prints straight to the Brother PT-P700 with no dialog. Needs PrintLabel.app installed."
     >
       {label}
     </button>

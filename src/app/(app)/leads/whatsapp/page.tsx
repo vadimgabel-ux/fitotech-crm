@@ -4,6 +4,8 @@ import { prisma } from '@/lib/prisma';
 import { Card } from '@/components/ui/Card';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { markTouchSent, skipTouch } from '../actions';
+import { SubmitButton } from '@/components/ui/SubmitButton';
+import { SkipTouchButton } from '../SkipTouchButton';
 
 export const dynamic = 'force-dynamic';
 
@@ -62,7 +64,7 @@ export default async function WhatsAppTodo() {
         return (
           <div key={s.key} className="mb-8">
             <h2 className="font-display text-lg font-bold text-gray-900 mb-1">
-              {s.title} <span className="text-sm font-normal text-neutral-400">({items.length})</span>
+              {s.title} <span className="text-sm font-normal text-neutral-600">({items.length})</span>
             </h2>
             {s.hint && <p className="text-xs text-neutral-500 mb-3">{s.hint}</p>}
             <div className="space-y-3">
@@ -73,12 +75,12 @@ export default async function WhatsAppTodo() {
                     <div className="flex flex-wrap items-baseline justify-between gap-2 mb-2">
                       <div className="text-sm">
                         <Link href={`/leads/${t.leadId}`} className="font-medium text-gray-900 hover:text-brand-700">{t.lead.venue ?? t.lead.name}</Link>
-                        <span className="ml-2 text-xs uppercase text-neutral-400">{t.lead.language}</span>
-                        {t.lead.city && <span className="ml-2 text-xs text-neutral-400">· {t.lead.city}</span>}
-                        {t.lead.phone && <span className="ml-2 text-xs text-neutral-400">· {t.lead.phone}</span>}
+                        <span className="ml-2 text-xs uppercase text-neutral-600">{t.lead.language}</span>
+                        {t.lead.city && <span className="ml-2 text-xs text-neutral-600">· {t.lead.city}</span>}
+                        {t.lead.phone && <span className="ml-2 text-xs text-neutral-600">· {t.lead.phone}</span>}
                       </div>
                       {url ? (
-                        <a href={url} target="_blank" rel="noreferrer" className="inline-flex items-center h-8 px-3 rounded-full text-xs font-semibold text-white bg-[#25d366] hover:bg-[#1da851]">Open WhatsApp →</a>
+                        <a href={url} target="_blank" rel="noreferrer" className="inline-flex items-center min-h-11 px-4 rounded-full text-sm font-semibold text-white bg-[#25d366] hover:bg-[#1da851]">Open WhatsApp →</a>
                       ) : (
                         <span className="text-xs text-amber-700">no phone number on this lead</span>
                       )}
@@ -92,13 +94,11 @@ export default async function WhatsAppTodo() {
                     <div className="mt-2 flex flex-wrap items-center gap-2">
                       <form action={markTouchSent}>
                         <input type="hidden" name="id" value={t.id} />
-                        <button type="submit" className="inline-flex items-center h-8 px-4 rounded-full text-xs font-semibold text-white bg-gradient-to-r from-brand-600 to-emerald-500 shadow shadow-brand-500/25 hover:scale-[1.02] transition-all">
-                          Mark as sent
-                        </button>
+                        <SubmitButton pendingLabel="Saving…">Mark as sent</SubmitButton>
                       </form>
                       <form action={skipTouch}>
                         <input type="hidden" name="id" value={t.id} />
-                        <button type="submit" className="text-xs text-neutral-400 hover:text-neutral-600">skip</button>
+                        <SkipTouchButton />
                       </form>
                     </div>
                   </Card>

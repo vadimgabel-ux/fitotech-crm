@@ -3,6 +3,8 @@ import type { Lead, LeadTouch, Task } from '@prisma/client';
 import { toggleTaskDone, deleteTask } from '../leads/actions';
 import { channelMeta, bucketOfTouch, TOUCH_ACTION, igUrl, waUrl, fmtDay } from '@/lib/marketing';
 import { ActionModal, type RowAction } from './ActionModal';
+import { ConfirmSubmitButton } from '@/components/ui/ConfirmDialog';
+import { SubmitButton } from '@/components/ui/SubmitButton';
 
 export type TouchWithLead = LeadTouch & { lead: Lead };
 export type TaskWithLead = Task & { lead?: Lead | null };
@@ -10,17 +12,18 @@ export type TaskWithLead = Task & { lead?: Lead | null };
 function ChannelIcon({ channel }: { channel: string }) {
   const m = channelMeta(channel);
   return (
-    <span className={`inline-flex items-center justify-center w-6 h-6 rounded text-[10px] font-bold border shrink-0 ${m.accent}`}>
+    <span aria-hidden="true" className={`inline-flex items-center justify-center w-6 h-6 rounded text-xs font-bold border shrink-0 ${m.accent}`}>
       {m.icon}
     </span>
   );
 }
 
+// 44 px floor on every control in these rows: the whole marketing workflow is
+// done one-handed at a stand, and "Done" and "delete" sit in the same row —
+// two 28 px targets 8 px apart are one target, and one of them was an
+// unconfirmed permanent delete. (ui-guidelines §4, §8)
 const openBtn =
-  'inline-flex items-center h-8 px-3 rounded-full text-xs font-semibold border border-neutral-200 text-neutral-700 hover:border-brand-400 hover:text-brand-700';
-const sentBtn =
-  'inline-flex items-center h-8 px-3 rounded-full text-xs font-semibold text-white bg-gradient-to-r from-brand-600 to-emerald-500 shadow shadow-brand-500/25 hover:scale-[1.02] transition-all';
-const linkBtn = 'text-xs text-neutral-400 hover:text-neutral-600';
+  'inline-flex items-center min-h-11 px-4 rounded-full text-sm font-semibold border border-neutral-200 text-neutral-700 hover:border-brand-400 hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2';
 
 export function TouchRow({ touch: t }: { touch: TouchWithLead }) {
   const l = t.lead;
@@ -64,18 +67,17 @@ export function TouchRow({ touch: t }: { touch: TouchWithLead }) {
           <Link href={`/leads/${l.id}`} className="text-sm font-medium text-gray-900 hover:text-brand-700">
             {l.venue ?? l.name}
           </Link>
-          <span className="ml-2 text-[11px] uppercase text-neutral-400">{l.language}</span>
-          <span className="ml-2 text-[11px] text-neutral-400">· {TOUCH_ACTION[t.kind]}</span>
-          {t.scheduledFor && <span className="ml-2 text-[11px] text-neutral-400">· {fmtDay(t.scheduledFor)}</span>}
+          <span className="ml-2 text-xs uppercase text-neutral-600">{l.language}</span>
+          <span className="ml-2 text-xs text-neutral-600">· {TOUCH_ACTION[t.kind]}</span>
+          {t.scheduledFor && <span className="ml-2 text-xs text-neutral-600">· {fmtDay(t.scheduledFor)}</span>}
         </div>
       </div>
       <div className="flex items-center gap-2">
         {auto ? (
           <span
-            className="inline-flex items-center gap-1 h-8 px-3 rounded-full text-xs font-medium text-neutral-400 bg-neutral-50 border border-neutral-200"
-            title="Sent automatically by email autopilot — no action needed"
+            className="inline-flex items-center gap-1 min-h-11 px-4 rounded-full text-sm font-medium text-neutral-600 bg-neutral-50 border border-neutral-200"
           >
-            ⚙ auto-sends
+            <span aria-hidden="true">⚙</span> Sent by autopilot
           </span>
         ) : (
           <ActionModal
@@ -143,13 +145,13 @@ export function TaskRow({ task, action }: { task: TaskWithLead; action?: RowActi
             <span className="text-sm font-medium text-gray-900">{task.title}</span>
           )}
           {task.lead && (
-            <Link href={`/leads/${task.lead.id}`} className="ml-2 text-[11px] text-brand-700 hover:underline">
+            <Link href={`/leads/${task.lead.id}`} className="ml-2 text-xs text-brand-700 hover:underline">
               {task.lead.venue ?? task.lead.name}
             </Link>
           )}
-          {task.dueAt && <span className="ml-2 text-[11px] text-neutral-400">· {fmtDay(task.dueAt)}</span>}
-          {hint && <span className="block text-[11px] text-neutral-500 mt-0.5">↳ {hint}</span>}
-          {cleanNotes && <span className="block text-[11px] text-neutral-400 truncate max-w-md">{cleanNotes}</span>}
+          {task.dueAt && <span className="ml-2 text-xs text-neutral-600">· {fmtDay(task.dueAt)}</span>}
+          {hint && <span className="block text-xs text-neutral-600 mt-0.5">↳ {hint}</span>}
+          {cleanNotes && <span className="block text-xs text-neutral-600 truncate max-w-md">{cleanNotes}</span>}
         </div>
       </div>
       <div className="flex items-center gap-2">
@@ -161,11 +163,27 @@ export function TaskRow({ task, action }: { task: TaskWithLead; action?: RowActi
         <form action={toggleTaskDone}>
           <input type="hidden" name="id" value={task.id} />
           <input type="hidden" name="done" value="1" />
-          <button type="submit" className={sentBtn}>Done</button>
+          <SubmitButton pendingLabel="Marking done…">Done</SubmitButton>
         </form>
         <form action={deleteTask}>
           <input type="hidden" name="id" value={task.id} />
-          <button type="submit" className={linkBtn}>delete</button>
+          <ConfirmSubmitButton
+            variant="secondary"
+            title="Delete this task?"
+            consequence={
+              <>
+                The task &ldquo;<strong className="font-semibold">{task.title}</strong>&rdquo; is
+                removed from the agenda for good.{' '}
+                <strong className="font-semibold">This cannot be undone.</strong> Press{' '}
+                <strong className="font-semibold">Done</strong> instead if you have just finished it.
+              </>
+            }
+            confirmLabel="Delete task"
+            cancelLabel="Keep the task"
+            pendingLabel="Deleting…"
+          >
+            Delete
+          </ConfirmSubmitButton>
         </form>
       </div>
     </li>

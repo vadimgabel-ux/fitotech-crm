@@ -76,11 +76,13 @@ export default async function InvoicesPage({
           <Link
             key={fi.key}
             href={fi.key === 'all' ? '/invoices' : `/invoices?f=${fi.key}`}
+            aria-current={fi.key === filter.key ? 'page' : undefined}
             className={cn(
-              'px-3 py-1.5 rounded-full text-sm font-medium transition-colors shrink-0',
+              'inline-flex items-center min-h-11 px-4 rounded-full text-sm font-medium shrink-0 border',
+              'motion-safe:transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2',
               fi.key === filter.key
-                ? 'bg-brand-600 text-white'
-                : 'bg-white border border-neutral-200 text-neutral-700 hover:bg-neutral-50',
+                ? 'bg-brand-700 text-white border-brand-700'
+                : 'bg-white border-neutral-200 text-neutral-700 hover:bg-neutral-50',
             )}
           >
             {fi.label}
@@ -91,7 +93,7 @@ export default async function InvoicesPage({
       {invoices.length === 0 ? (
         <Card className="p-10 text-center text-neutral-500">
           <p className="mb-4">No invoices yet.</p>
-          <Link href="/invoices/new">
+          <Link href="/invoices/new" className="inline-block">
             <Button>Create your first invoice</Button>
           </Link>
         </Card>
@@ -115,11 +117,11 @@ export default async function InvoicesPage({
                   </div>
                   <div className="mt-1 text-sm text-gray-600 flex flex-wrap gap-x-3">
                     <span>{inv.client.name}</span>
-                    <span className="text-gray-400">·</span>
+                    <span className="text-gray-500">·</span>
                     <span className="text-gray-500">{fmtDate(inv.issuedAt)}</span>
                     {inv.dueAt && (
                       <>
-                        <span className="text-gray-400">·</span>
+                        <span className="text-gray-500">·</span>
                         <span className="text-gray-500">due {fmtDate(inv.dueAt)}</span>
                       </>
                     )}

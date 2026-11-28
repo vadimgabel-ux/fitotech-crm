@@ -15,7 +15,7 @@ export function PageHeader({
     <div className="flex flex-wrap items-end justify-between gap-3 mb-5">
       <div>
         <h1 className="font-display text-2xl sm:text-3xl font-bold text-gray-900">
-          {accent ? <span className="gradient-text">{title}</span> : title}
+          {accent ? <span className="text-brand-800">{title}</span> : title}
         </h1>
         {subtitle && <p className="text-sm text-gray-500 mt-1">{subtitle}</p>}
       </div>

@@ -79,7 +79,7 @@ export default async function CatalogPage({
                   {label} · {list.length}
                 </div>
                 {list.length === 0 ? (
-                  <div className="text-sm text-gray-400 italic">—</div>
+                  <div className="text-sm text-gray-500 italic">—</div>
                 ) : (
                   <ul className="space-y-1.5">
                     {list.map((p) => (
@@ -140,7 +140,7 @@ export default async function CatalogPage({
                   {label} · {list.length}
                 </div>
                 {list.length === 0 ? (
-                  <div className="text-sm text-gray-400 italic">—</div>
+                  <div className="text-sm text-gray-500 italic">—</div>
                 ) : (
                   <ul className="divide-y divide-gray-100">
                     {list.map((m) => (

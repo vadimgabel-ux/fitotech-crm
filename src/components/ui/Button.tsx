@@ -9,13 +9,17 @@ type Props = ButtonHTMLAttributes<HTMLButtonElement> & {
   size?: Size;
 };
 
+// White on brand-700 is 5.02:1 — it passes AA for the 15 px semibold label.
+// The old brand-600 → emerald-500 gradient was 3.30:1 falling to 2.54:1 and
+// failed on every screen; the gradient survives only as a decorative fill
+// (`.brand-gradient`), never behind text.
 const variants: Record<Variant, string> = {
   primary:
-    'bg-gradient-to-r from-brand-600 to-emerald-500 text-white shadow-lg shadow-brand-500/25 hover:shadow-brand-500/40 hover:scale-[1.02] disabled:opacity-60 disabled:hover:scale-100 disabled:shadow-none',
+    'bg-brand-700 text-white shadow-lg shadow-brand-700/20 hover:bg-brand-800 hover:shadow-brand-700/30 motion-safe:hover:scale-[1.02] motion-reduce:transform-none disabled:opacity-60 disabled:hover:bg-brand-700 disabled:hover:scale-100 disabled:shadow-none',
   secondary:
-    'bg-white text-gray-700 border border-gray-200 hover:border-brand-400 hover:text-brand-700 disabled:text-gray-400',
+    'bg-white text-gray-700 border border-gray-200 hover:border-brand-400 hover:text-brand-700 disabled:text-gray-500',
   ghost: 'text-gray-700 hover:bg-brand-50/60',
-  danger: 'bg-red-600 text-white hover:bg-red-700',
+  danger: 'bg-red-600 text-white hover:bg-red-700 disabled:opacity-60',
 };
 
 const sizes: Record<Size, string> = {
@@ -30,7 +34,9 @@ export const Button = forwardRef<HTMLButtonElement, Props>(
       ref={ref}
       type={type}
       className={cn(
-        'inline-flex items-center justify-center gap-2 rounded-full font-semibold transition-all disabled:cursor-not-allowed',
+        'inline-flex items-center justify-center gap-2 rounded-full font-semibold',
+        'motion-safe:transition-all disabled:cursor-not-allowed',
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2',
         variants[variant],
         sizes[size],
         className,

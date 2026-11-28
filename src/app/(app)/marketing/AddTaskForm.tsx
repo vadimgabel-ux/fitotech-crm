@@ -1,44 +1,64 @@
 import { createTask } from '../leads/actions';
+import { Input } from '@/components/ui/Input';
+import { Label } from '@/components/ui/Label';
+import { Select } from '@/components/ui/Select';
+import { SubmitButton } from '@/components/ui/SubmitButton';
 
 // Quick "add a task / reminder" form. Reused on the agenda and on a lead's page
 // (pass leadId to attach it to that lead).
+//
+// Every control carries a real (if visually hidden) label: a placeholder
+// disappears the moment you type, and `title=` never appears on touch at all,
+// so on a phone the datetime and type fields used to lose their identity as
+// soon as the title was typed. (ui-guidelines §6)
 export function AddTaskForm({ leadId, channelDefault }: { leadId?: string; channelDefault?: string }) {
+  const idPrefix = leadId ? `task-${leadId}` : 'task-new';
   return (
-    <form action={createTask} className="flex flex-wrap items-center gap-2">
+    <form action={createTask} className="flex flex-wrap items-end gap-2">
       {leadId && <input type="hidden" name="leadId" value={leadId} />}
-      <input
-        name="title"
-        required
-        placeholder={leadId ? 'Add a task for this lead…' : 'Add a task or reminder…'}
-        className="flex-1 min-w-[12rem] h-9 px-3 rounded-lg border border-neutral-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
-      />
-      <input
-        type="datetime-local"
-        name="dueAt"
-        title="When to do it (optional)"
-        className="h-9 px-2 rounded-lg border border-neutral-300 text-xs text-neutral-600"
-      />
-      <select
-        name="channel"
-        defaultValue={channelDefault ?? ''}
-        title="Type (optional)"
-        className="h-9 px-2 rounded-lg border border-neutral-300 text-xs text-neutral-600"
-      >
-        <option value="">— type —</option>
-        <option value="call">📞 Call</option>
-        <option value="email">✉ Email</option>
-        <option value="visit">📍 Visit</option>
-        <option value="linkedin">LinkedIn</option>
-        <option value="instagram">Instagram</option>
-        <option value="whatsapp">WhatsApp</option>
-        <option value="other">• Other</option>
-      </select>
-      <button
-        type="submit"
-        className="inline-flex items-center h-9 px-4 rounded-full text-sm font-semibold text-white bg-gradient-to-r from-brand-600 to-emerald-500 shadow shadow-brand-500/25 hover:scale-[1.02] transition-all"
-      >
-        Add
-      </button>
+      <div className="flex-1 min-w-[12rem]">
+        <Label htmlFor={`${idPrefix}-title`} className="sr-only">
+          Task
+        </Label>
+        <Input
+          id={`${idPrefix}-title`}
+          name="title"
+          required
+          placeholder={leadId ? 'Add a task for this lead…' : 'Add a task or reminder…'}
+        />
+      </div>
+      <div>
+        <Label htmlFor={`${idPrefix}-due`} className="sr-only">
+          When to do it (optional)
+        </Label>
+        <Input
+          id={`${idPrefix}-due`}
+          type="datetime-local"
+          name="dueAt"
+          className="w-auto text-sm"
+        />
+      </div>
+      <div>
+        <Label htmlFor={`${idPrefix}-channel`} className="sr-only">
+          Type (optional)
+        </Label>
+        <Select
+          id={`${idPrefix}-channel`}
+          name="channel"
+          defaultValue={channelDefault ?? ''}
+          className="w-auto text-sm"
+        >
+          <option value="">— type —</option>
+          <option value="call">📞 Call</option>
+          <option value="email">✉ Email</option>
+          <option value="visit">📍 Visit</option>
+          <option value="linkedin">LinkedIn</option>
+          <option value="instagram">Instagram</option>
+          <option value="whatsapp">WhatsApp</option>
+          <option value="other">• Other</option>
+        </Select>
+      </div>
+      <SubmitButton pendingLabel="Adding…">Add task</SubmitButton>
     </form>
   );
 }
