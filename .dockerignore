@@ -13,3 +13,5 @@ coverage
 docker-compose.dev.yml
 deploy.sh
 README.md
+prisma/.hub-import
+docs

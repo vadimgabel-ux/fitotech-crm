@@ -14,6 +14,8 @@ rsync -avz \
   --exclude '.env.local' \
   --exclude '.git' \
   --exclude 'docker-compose.dev.yml' \
+  --exclude 'prisma/.hub-import' \
+  --exclude 'docs' \
   -e "$SSH" \
   "$(dirname "$0")/" $SERVER:$PROJECT/
 
