@@ -13,13 +13,86 @@ export const dynamic = 'force-dynamic';
 
 const PAGE_SIZE = 100;
 
+// Sorting is plain links, not a client component: the server already fetches
+// the page and a sorted view should survive a reload and a shared URL.
+const SORTS = {
+  added: { label: 'Added', orderBy: { createdAt: 'desc' } },
+  name: { label: 'Name', orderBy: { name: 'asc' } },
+  company: { label: 'Company', orderBy: { company: 'asc' } },
+  role: { label: 'Role', orderBy: { role: 'asc' } },
+} as const;
+
+type SortKey = keyof typeof SORTS;
+
+function orderFor(sort: SortKey, dir: 'asc' | 'desc'): Prisma.ContactOrderByWithRelationInput[] {
+  const field = Object.keys(SORTS[sort].orderBy)[0] as 'createdAt' | 'name' | 'company' | 'role';
+  // Nulls last on company, otherwise the blanks sit at the top of the list and
+  // the first screenful says nothing.
+  const primary =
+    field === 'company'
+      ? ({ company: { sort: dir, nulls: 'last' } } as Prisma.ContactOrderByWithRelationInput)
+      : ({ [field]: dir } as Prisma.ContactOrderByWithRelationInput);
+  // A stable tie-break, so two people with the same role never swap places
+  // between loads.
+  return field === 'name' ? [primary] : [primary, { name: 'asc' }];
+}
+
+
+/** A header that sorts. The arrow shows the direction actually in force. */
+function SortTh({
+  col,
+  label,
+  align,
+  q,
+  sort,
+  dir,
+}: {
+  col: SortKey;
+  label: string;
+  align?: 'right';
+  q: string;
+  sort: SortKey;
+  dir: 'asc' | 'desc';
+}) {
+  const active = sort === col;
+  const nextDir = active ? (dir === 'asc' ? 'desc' : 'asc') : Object.values(SORTS[col].orderBy)[0];
+  const params = new URLSearchParams();
+  if (q) params.set('q', q);
+  params.set('sort', col);
+  params.set('dir', String(nextDir));
+  return (
+    <th
+      scope="col"
+      className={`px-4 py-2 font-medium ${align === 'right' ? 'text-right' : ''}`}
+      aria-sort={active ? (dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+    >
+      <Link
+        href={`/contacts?${params.toString()}`}
+        className={`inline-flex min-h-11 items-center gap-1 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
+          active ? 'text-neutral-900' : 'hover:text-neutral-900'
+        }`}
+      >
+        {label}
+        <span aria-hidden="true" className={active ? '' : 'opacity-0'}>
+          {dir === 'asc' ? '\u2191' : '\u2193'}
+        </span>
+      </Link>
+    </th>
+  );
+}
+
 export default async function ContactsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string; sort?: string; dir?: string }>;
 }) {
   const sp = await searchParams;
   const q = (sp.q ?? '').trim();
+  const sort: SortKey = (sp.sort && sp.sort in SORTS ? sp.sort : 'added') as SortKey;
+  const dir: 'asc' | 'desc' =
+    sp.dir === 'asc' || sp.dir === 'desc'
+      ? sp.dir
+      : (Object.values(SORTS[sort].orderBy)[0] as 'asc' | 'desc');
 
   // Name, company, e-mail — the three things somebody has in hand when they
   // are trying to find a person again a week after an expo.
@@ -36,7 +109,7 @@ export default async function ContactsPage({
   const [contacts, matching, total] = await Promise.all([
     prisma.contact.findMany({
       where,
-      orderBy: [{ createdAt: 'desc' }],
+      orderBy: orderFor(sort, dir),
       take: PAGE_SIZE,
       select: {
         id: true,
@@ -129,12 +202,14 @@ export default async function ContactsPage({
           {/* Desktop: a table. */}
           <div className="hidden md:block">
             <table className="w-full text-sm">
-              <caption className="sr-only">Contacts, most recently added first</caption>
+              <caption className="sr-only">
+                Contacts, sorted by {SORTS[sort].label.toLowerCase()}, {dir === 'asc' ? 'ascending' : 'descending'}
+              </caption>
               <thead className="bg-neutral-50 text-left text-neutral-600">
                 <tr>
-                  <th scope="col" className="px-4 py-2 font-medium">
-                    Name · company
-                  </th>
+                  <SortTh col="name" label="Name" q={q} sort={sort} dir={dir} />
+                  <SortTh col="role" label="Role" q={q} sort={sort} dir={dir} />
+                  <SortTh col="company" label="Company" q={q} sort={sort} dir={dir} />
                   <th scope="col" className="px-4 py-2 font-medium">
                     Contact
                   </th>
@@ -144,9 +219,7 @@ export default async function ContactsPage({
                   <th scope="col" className="px-4 py-2 font-medium">
                     From
                   </th>
-                  <th scope="col" className="px-4 py-2 font-medium text-right">
-                    Added
-                  </th>
+                  <SortTh col="added" label="Added" align="right" q={q} sort={sort} dir={dir} />
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-100">
@@ -159,10 +232,13 @@ export default async function ContactsPage({
                       >
                         {c.name}
                       </Link>
-                      <span className="text-xs text-neutral-500">
-                        {[contactRoleLabel(c.role), c.company].filter(Boolean).join(' · ') || '—'}
+                    </td>
+                    <td className="px-4 py-2.5">
+                      <span className="inline-flex items-center rounded-full bg-neutral-100 px-2 py-0.5 text-xs font-medium text-neutral-700">
+                        {contactRoleLabel(c.role)}
                       </span>
                     </td>
+                    <td className="px-4 py-2.5 text-neutral-700">{c.company || '—'}</td>
                     <td className="px-4 py-2.5 text-neutral-700">
                       <span className="block break-all">{c.email ?? '—'}</span>
                       {c.phone && (
@@ -192,6 +268,37 @@ export default async function ContactsPage({
           </div>
 
           {/* Phone: one card per person. Nothing to scroll sideways for (§5). */}
+          <div className="md:hidden flex flex-wrap items-center gap-2 border-b border-neutral-100 px-4 py-2">
+            <span className="text-xs text-neutral-500">Sort</span>
+            {(Object.keys(SORTS) as SortKey[]).map((key) => {
+              const active = sort === key;
+              const nextDir = active
+                ? dir === 'asc'
+                  ? 'desc'
+                  : 'asc'
+                : Object.values(SORTS[key].orderBy)[0];
+              const params = new URLSearchParams();
+              if (q) params.set('q', q);
+              params.set('sort', key);
+              params.set('dir', String(nextDir));
+              return (
+                <Link
+                  key={key}
+                  href={`/contacts?${params.toString()}`}
+                  aria-current={active ? 'true' : undefined}
+                  className={`inline-flex min-h-11 items-center rounded-full border px-3 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
+                    active
+                      ? 'border-brand-700 bg-brand-700 text-white'
+                      : 'border-neutral-200 bg-white text-neutral-700'
+                  }`}
+                >
+                  {SORTS[key].label}
+                  {active ? (dir === 'asc' ? ' \u2191' : ' \u2193') : ''}
+                </Link>
+              );
+            })}
+          </div>
+
           <ul className="md:hidden divide-y divide-neutral-100">
             {contacts.map((c) => (
               <li key={c.id}>
@@ -205,14 +312,13 @@ export default async function ContactsPage({
                     </span>
                     <ConsentBadge notice={c.notice} />
                   </div>
-                  <div className="mt-1 text-xs text-neutral-500 break-words">
-                    {[
-                      c.company,
-                      contactRoleLabel(c.role),
-                      contactSourceShort(c.source),
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
+                  <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center rounded-full bg-neutral-100 px-2 py-0.5 text-xs font-medium text-neutral-700">
+                      {contactRoleLabel(c.role)}
+                    </span>
+                    <span className="min-w-0 text-xs text-neutral-500 break-words">
+                      {[c.company, contactSourceShort(c.source)].filter(Boolean).join(' · ')}
+                    </span>
                   </div>
                 </Link>
               </li>
