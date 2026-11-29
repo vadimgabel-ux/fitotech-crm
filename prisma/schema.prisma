@@ -142,6 +142,10 @@ model Product {
   unit                String    @default("pcs")   // unit shown on invoice line
   defaultPriceCents   Int
   defaultVatRate      Decimal   @db.Decimal(4, 2) @default(3.00)
+  // Whether defaultPriceCents is what the customer pays (VAT in) or the net
+  // figure VAT is added to. Both are normal: greens are quoted net to a
+  // restaurant that reclaims it, a cartridge is priced at €3.82 on the shop.
+  priceIncludesVat    Boolean   @default(false)
   active              Boolean   @default(true)
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt
@@ -233,6 +237,9 @@ model InvoiceItem {
   unit           String   @default("pcs")
   unitPriceCents Int
   vatRate        Decimal  @db.Decimal(4, 2)
+  // Snapshot of how this line was priced, like description and unitPriceCents:
+  // changing the product later must not silently restate an issued invoice.
+  priceIncludesVat Boolean @default(false)
   subtotalCents  Int
   vatCents       Int
   totalCents     Int

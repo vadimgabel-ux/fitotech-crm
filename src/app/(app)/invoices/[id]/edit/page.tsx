@@ -34,6 +34,7 @@ export default async function EditInvoicePage({
         unit: true,
         defaultPriceCents: true,
         defaultVatRate: true,
+        priceIncludesVat: true,
       },
     }),
     loadCompanySettings(),
@@ -59,6 +60,7 @@ export default async function EditInvoicePage({
       unit: it.unit,
       unitPriceCents: it.unitPriceCents,
       vatRate: Number(it.vatRate),
+      priceIncludesVat: it.priceIncludesVat,
     })),
   };
 

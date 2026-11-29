@@ -1,12 +1,13 @@
 'use client';
 
-import { useActionState } from 'react';
+import { useActionState, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Label } from '@/components/ui/Label';
 import { Select } from '@/components/ui/Select';
 import { createProduct, updateProduct } from './actions';
+import { convertPriceCents } from '@/lib/money';
 
 type Plant = { id: string; name: string };
 type Initial = {
@@ -18,6 +19,7 @@ type Initial = {
   unit: string;
   defaultPriceCents: number;
   defaultVatRate: string;
+  priceIncludesVat: boolean;
 };
 
 export function ProductForm({
@@ -28,6 +30,22 @@ export function ProductForm({
   initial?: Initial;
 }) {
   const router = useRouter();
+
+  // Both figures are shown while one is typed. Quoting a restaurant net and
+  // pricing a cartridge gross are both everyday, and the mistake to prevent
+  // is entering one and believing it is the other.
+  const [priceText, setPriceText] = useState(
+    initial ? (initial.defaultPriceCents / 100).toFixed(2) : '',
+  );
+  const [vatText, setVatText] = useState(initial?.defaultVatRate ?? '3.00');
+  const [inclusive, setInclusive] = useState(initial?.priceIncludesVat ?? false);
+
+  const enteredCents = Math.round(Number(priceText.replace(',', '.')) * 100);
+  const vatRate = Number(vatText.replace(',', '.'));
+  const otherCents =
+    Number.isFinite(enteredCents) && enteredCents > 0 && Number.isFinite(vatRate)
+      ? convertPriceCents(enteredCents, vatRate, inclusive ? 'gross' : 'net')
+      : null;
   const action = initial ? updateProduct.bind(null, initial.id) : createProduct;
   const [error, formAction, pending] = useActionState(action, null);
 
@@ -82,25 +100,46 @@ export function ProductForm({
             min="0"
             max="100"
             step="0.01"
-            defaultValue={initial?.defaultVatRate ?? '3.00'}
+            value={vatText}
+            onChange={(e) => setVatText(e.target.value)}
             required
           />
         </div>
       </div>
 
       <div>
-        <Label htmlFor="priceEuros">Price (€ per unit)</Label>
+        <Label htmlFor="priceEuros">
+          {inclusive ? 'Price (€ per unit, VAT included)' : 'Price (€ per unit, before VAT)'}
+        </Label>
         <Input
           id="priceEuros"
           name="priceEuros"
           type="text"
           inputMode="decimal"
-          defaultValue={
-            initial ? (initial.defaultPriceCents / 100).toFixed(2) : ''
-          }
+          value={priceText}
+          onChange={(e) => setPriceText(e.target.value)}
           placeholder="1.80"
           required
         />
+
+        <label className="mt-3 flex min-h-11 items-center gap-3 text-sm text-neutral-700">
+          <input
+            type="checkbox"
+            name="priceIncludesVat"
+            checked={inclusive}
+            onChange={(e) => setInclusive(e.target.checked)}
+            className="h-5 w-5 rounded border-neutral-300 text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"
+          />
+          This price includes VAT
+        </label>
+
+        <p className="mt-1 text-sm text-neutral-600" aria-live="polite">
+          {otherCents === null
+            ? 'Enter a price to see the other figure.'
+            : inclusive
+              ? `€${(otherCents / 100).toFixed(2)} before VAT at ${vatRate}%.`
+              : `€${(otherCents / 100).toFixed(2)} with VAT at ${vatRate}%.`}
+        </p>
       </div>
 
       {/* A failed save on a phone used to look like nothing had happened, which

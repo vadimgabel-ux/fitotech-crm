@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/Label';
 import { Select } from '@/components/ui/Select';
 import { centsToEur } from '@/lib/money';
 import { createInvoice, updateInvoice } from './actions';
+import { lineAmounts } from '@/lib/money';
 
 type ClientOption = { id: string; name: string };
 type ProductOption = {
@@ -16,6 +17,7 @@ type ProductOption = {
   unit: string;
   defaultPriceCents: number;
   defaultVatRate: string; // Decimal serialized as string
+  priceIncludesVat: boolean;
 };
 
 type Line = {
@@ -26,6 +28,8 @@ type Line = {
   unit: string;
   unitPriceCents: number;
   vatRate: number;
+  /** true = unitPriceCents is the price the customer pays, VAT included. */
+  priceIncludesVat: boolean;
 };
 
 export type InvoiceInitial = {
@@ -61,6 +65,7 @@ function emptyLine(): Line {
     unit: 'pcs',
     unitPriceCents: 0,
     vatRate: 3,
+    priceIncludesVat: false,
   };
 }
 
@@ -73,6 +78,7 @@ function lineFromProduct(p: ProductOption): Line {
     unit: p.unit,
     unitPriceCents: p.defaultPriceCents,
     vatRate: Number(p.defaultVatRate),
+    priceIncludesVat: p.priceIncludesVat,
   };
 }
 
@@ -105,13 +111,16 @@ export function InvoiceBuilder({
       : [emptyLine()],
   );
 
+  // Both of these used to carry their own copy of the line formula. They now
+  // call the same helper the server action and the PDF use, so a VAT-inclusive
+  // line cannot add up to one figure here and another on the issued invoice.
   const totals = useMemo(() => {
     let subtotal = 0;
     let vat = 0;
     for (const l of lines) {
-      const s = Math.round(l.quantity * l.unitPriceCents);
-      subtotal += s;
-      vat += Math.round((s * l.vatRate) / 100);
+      const a = lineAmounts(l.quantity, l.unitPriceCents, l.vatRate, l.priceIncludesVat);
+      subtotal += a.subtotalCents;
+      vat += a.vatCents;
     }
     return { subtotal, vat, total: subtotal + vat };
   }, [lines]);
@@ -119,10 +128,9 @@ export function InvoiceBuilder({
   const vatBreakdown = useMemo(() => {
     const byRate = new Map<number, { net: number; vat: number }>();
     for (const l of lines) {
-      const s = Math.round(l.quantity * l.unitPriceCents);
-      const v = Math.round((s * l.vatRate) / 100);
+      const a = lineAmounts(l.quantity, l.unitPriceCents, l.vatRate, l.priceIncludesVat);
       const acc = byRate.get(l.vatRate) ?? { net: 0, vat: 0 };
-      byRate.set(l.vatRate, { net: acc.net + s, vat: acc.vat + v });
+      byRate.set(l.vatRate, { net: acc.net + a.subtotalCents, vat: acc.vat + a.vatCents });
     }
     return Array.from(byRate.entries()).sort(([a], [b]) => a - b);
   }, [lines]);
@@ -198,6 +206,7 @@ export function InvoiceBuilder({
       unit: l.unit,
       unitPriceCents: l.unitPriceCents,
       vatRate: l.vatRate,
+      priceIncludesVat: l.priceIncludesVat,
     })),
   };
 
@@ -365,7 +374,9 @@ export function InvoiceBuilder({
                     }
                     placeholder="Rate"
                   />
-                  <div className="text-xs text-neutral-500 text-center mt-1">€/unit</div>
+                  <div className="text-xs text-neutral-500 text-center mt-1">
+                    {l.priceIncludesVat ? '€/unit, VAT in' : '€/unit, net'}
+                  </div>
                 </div>
 
                 <div>
@@ -384,7 +395,14 @@ export function InvoiceBuilder({
               </div>
 
               <div className="mt-2 text-right text-sm tabular-nums text-neutral-700">
-                {centsToEur(Math.round(l.quantity * l.unitPriceCents))}
+                {/* The net figure, so the column adds up to Subtotal below —
+                    on a VAT-inclusive line that is the amount carved out of
+                    what the customer pays, not the price that was typed. */}
+                {centsToEur(
+                  lineAmounts(l.quantity, l.unitPriceCents, l.vatRate, l.priceIncludesVat)
+                    .subtotalCents,
+                )}{' '}
+                <span className="text-xs text-neutral-500">net</span>
               </div>
             </li>
           ))}

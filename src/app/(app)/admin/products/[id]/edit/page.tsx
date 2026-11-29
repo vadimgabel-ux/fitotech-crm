@@ -47,6 +47,7 @@ export default async function EditProductPage({
               unit: product.unit,
               defaultPriceCents: product.defaultPriceCents,
               defaultVatRate: product.defaultVatRate.toString(),
+              priceIncludesVat: product.priceIncludesVat,
             }}
           />
         </CardBody>

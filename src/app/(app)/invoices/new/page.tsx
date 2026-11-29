@@ -23,6 +23,7 @@ export default async function NewInvoicePage() {
         unit: true,
         defaultPriceCents: true,
         defaultVatRate: true,
+        priceIncludesVat: true,
       },
     }),
     loadCompanySettings(),

@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import type { Prisma } from '@prisma/client';
+import { lineAmounts } from '@/lib/money';
 
 export type LineInput = {
   productId: string | null;
@@ -8,6 +9,8 @@ export type LineInput = {
   unit: string;
   unitPriceCents: number;
   vatRate: number; // e.g. 3 for 3%
+  /** true = unitPriceCents is what the customer pays, VAT included. */
+  priceIncludesVat?: boolean;
 };
 
 export type ComputedLine = LineInput & {
@@ -17,10 +20,15 @@ export type ComputedLine = LineInput & {
 };
 
 export function computeLine(line: LineInput): ComputedLine {
-  const subtotalCents = Math.round(line.quantity * line.unitPriceCents);
-  const vatCents = Math.round((subtotalCents * line.vatRate) / 100);
-  const totalCents = subtotalCents + vatCents;
-  return { ...line, subtotalCents, vatCents, totalCents };
+  return {
+    ...line,
+    ...lineAmounts(
+      line.quantity,
+      line.unitPriceCents,
+      line.vatRate,
+      line.priceIncludesVat ?? false,
+    ),
+  };
 }
 
 export function computeTotals(lines: ComputedLine[]) {

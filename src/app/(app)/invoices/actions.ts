@@ -15,6 +15,7 @@ const lineSchema = z.object({
   unit: z.string().trim().default('pcs'),
   unitPriceCents: z.number().int().nonnegative(),
   vatRate: z.number().nonnegative().max(100),
+  priceIncludesVat: z.boolean().default(false),
 });
 
 const invoiceSchema = z.object({
@@ -75,6 +76,7 @@ export async function createInvoice(
             unit: l.unit,
             unitPriceCents: l.unitPriceCents,
             vatRate: new Prisma.Decimal(l.vatRate.toFixed(2)),
+            priceIncludesVat: l.priceIncludesVat,
             subtotalCents: l.subtotalCents,
             vatCents: l.vatCents,
             totalCents: l.totalCents,
@@ -123,6 +125,7 @@ export async function updateInvoice(
             unit: l.unit,
             unitPriceCents: l.unitPriceCents,
             vatRate: new Prisma.Decimal(l.vatRate.toFixed(2)),
+            priceIncludesVat: l.priceIncludesVat,
             subtotalCents: l.subtotalCents,
             vatCents: l.vatCents,
             totalCents: l.totalCents,
@@ -186,6 +189,7 @@ export async function cloneInvoice(formData: FormData) {
             unit: it.unit,
             unitPriceCents: it.unitPriceCents,
             vatRate: it.vatRate,
+            priceIncludesVat: it.priceIncludesVat,
             subtotalCents: it.subtotalCents,
             vatCents: it.vatCents,
             totalCents: it.totalCents,

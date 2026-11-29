@@ -15,6 +15,8 @@ const schema = z.object({
   unit: z.string().trim().default('pcs'),
   priceEuros: z.string().min(1),
   defaultVatRate: z.coerce.number().nonnegative().max(100),
+  // A checkbox is absent from the form data when unticked, hence the default.
+  priceIncludesVat: z.enum(['on']).optional(),
 });
 
 function parse(formData: FormData) {
@@ -35,6 +37,7 @@ function toData(parsed: z.infer<typeof schema>) {
     unit: parsed.unit || 'pcs',
     defaultPriceCents: cents,
     defaultVatRate: new Prisma.Decimal(parsed.defaultVatRate.toFixed(2)),
+    priceIncludesVat: parsed.priceIncludesVat === 'on',
   };
 }
 
