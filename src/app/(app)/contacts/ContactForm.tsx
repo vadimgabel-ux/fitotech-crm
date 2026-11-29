@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState } from 'react';
+import { useActionState, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -50,6 +50,8 @@ export function ContactForm({
   sources?: string[];
 }) {
   const roleKeys = [...new Set<string>([...CONTACT_ROLES, ...roles, ...(initial?.role ? [initial.role] : [])])];
+  const [newRole, setNewRole] = useState(false);
+  const [newSource, setNewSource] = useState(false);
   const sourceOptions = [...SOURCES];
   for (const k of [...sources, ...(initial?.source ? [initial.source] : [])]) {
     if (!sourceOptions.some((o) => o.value === k)) sourceOptions.push({ value: k, label: contactSourceShort(k) });
@@ -86,14 +88,33 @@ export function ContactForm({
         </div>
         <div>
           <Label htmlFor="role">What they do</Label>
-          <Select id="role" name="role" defaultValue={initial?.role ?? ''}>
+          {newRole ? (
+            <Input
+              id="role"
+              name="role"
+              autoFocus
+              defaultValue=""
+              placeholder="Wholesaler, caterer, school…"
+              autoComplete="off"
+            />
+          ) : (
+          <Select
+            id="role"
+            name="role"
+            defaultValue={initial?.role ?? ''}
+            onChange={(e) => {
+              if (e.target.value === '__new') setNewRole(true);
+            }}
+          >
             <option value="">Not recorded</option>
             {roleKeys.map((r) => (
               <option key={r} value={r}>
                 {contactRoleLabel(r)}
               </option>
             ))}
+            <option value="__new">+ New role…</option>
           </Select>
+          )}
         </div>
       </div>
 
@@ -124,43 +145,35 @@ export function ContactForm({
         </div>
       </div>
 
-      {/* Consent sits with the e-mail address, not three fields below it: the
-          two are read together or not at all. */}
-      <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-3 sm:p-4">
-        <Label htmlFor="notice">What they agreed to</Label>
-        <Textarea
-          id="notice"
-          name="notice"
-          rows={2}
-          defaultValue={initial?.notice ?? ''}
-          aria-describedby="notice-help"
-          placeholder="paper business card, no consent to e-mail"
-        />
-        <p id="notice-help" className="mt-1.5 text-xs text-amber-900 max-w-prose">
-          This sentence decides whether this person may be e-mailed. Write what was actually said,
-          in whatever words — it is shown on their page and beside their name on every task.
-        </p>
-        <label className="mt-3 flex min-h-11 items-center gap-3 text-sm text-neutral-800">
-          <input
-            type="checkbox"
-            name="mailed"
-            defaultChecked={initial?.mailed ?? false}
-            className="h-11 w-11 shrink-0 rounded-lg border-neutral-400 text-brand-700 focus-visible:ring-2 focus-visible:ring-brand-500"
-          />
-          They have already had a mail from us
-        </label>
-      </div>
-
       <div className="grid sm:grid-cols-2 gap-4">
         <div>
           <Label htmlFor="source">How we got them</Label>
-          <Select id="source" name="source" defaultValue={initial?.source ?? 'manual'}>
-            {sourceOptions.map((s) => (
-              <option key={s.value} value={s.value}>
-                {s.label}
-              </option>
-            ))}
-          </Select>
+          {newSource ? (
+            <Input
+              id="source"
+              name="source"
+              autoFocus
+              defaultValue=""
+              placeholder="Trade show, referral, website…"
+              autoComplete="off"
+            />
+          ) : (
+            <Select
+              id="source"
+              name="source"
+              defaultValue={initial?.source ?? 'manual'}
+              onChange={(e) => {
+                if (e.target.value === '__new') setNewSource(true);
+              }}
+            >
+              {sourceOptions.map((s) => (
+                <option key={s.value} value={s.value}>
+                  {s.label}
+                </option>
+              ))}
+              <option value="__new">+ New source…</option>
+            </Select>
+          )}
         </div>
         <div>
           <Label htmlFor="eventTag">Event</Label>

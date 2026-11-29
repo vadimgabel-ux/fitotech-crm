@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import Link from 'next/link';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
@@ -61,7 +62,27 @@ function hrefFor(v: View, over: Partial<View> = {}) {
 
 const defaultDir = (col: SortKey) => Object.values(SORTS[col].orderBy)[0] as 'asc' | 'desc';
 
-/** A header that sorts. The arrow shows the direction actually in force. */
+/** The link that sorts by a column. The arrow shows the direction actually in force. */
+function SortLink({ col, label, view }: { col: SortKey; label: string; view: View }) {
+  const active = view.sort === col;
+  const nextDir = active ? (view.dir === 'asc' ? 'desc' : 'asc') : defaultDir(col);
+  return (
+    <Link
+      href={hrefFor(view, { sort: col, dir: nextDir })}
+      aria-current={active ? 'true' : undefined}
+      className={`inline-flex min-h-11 items-center gap-1 rounded px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
+        active ? 'text-neutral-900' : 'hover:text-neutral-900'
+      }`}
+    >
+      {label}
+      <span aria-hidden="true" className={active ? '' : 'opacity-0'}>
+        {view.dir === 'asc' ? '\u2191' : '\u2193'}
+      </span>
+    </Link>
+  );
+}
+
+/** A header that sorts by one column. */
 function SortTh({
   col,
   label,
@@ -74,24 +95,13 @@ function SortTh({
   className?: string;
 }) {
   const active = view.sort === col;
-  const nextDir = active ? (view.dir === 'asc' ? 'desc' : 'asc') : defaultDir(col);
   return (
     <th
       scope="col"
       className={`px-2 py-1 font-medium ${className}`}
       aria-sort={active ? (view.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
     >
-      <Link
-        href={hrefFor(view, { sort: col, dir: nextDir })}
-        className={`inline-flex min-h-11 items-center gap-1 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
-          active ? 'text-neutral-900' : 'hover:text-neutral-900'
-        }`}
-      >
-        {label}
-        <span aria-hidden="true" className={active ? '' : 'opacity-0'}>
-          {view.dir === 'asc' ? '\u2191' : '\u2193'}
-        </span>
-      </Link>
+      <SortLink col={col} label={label} view={view} />
     </th>
   );
 }
@@ -103,6 +113,42 @@ function Th({ children, className = '' }: { children: React.ReactNode; className
     </th>
   );
 }
+
+/**
+ * The heading letter for a name: the first letter without its accent, or "#"
+ * for anything that is not A–Z (digits, symbols, other scripts). Headings are
+ * cut wherever the letter changes between neighbours, so they are right under
+ * either direction and whatever order the database collates in.
+ */
+function letterOf(name: string): string {
+  const c = name.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').charAt(0).toUpperCase();
+  return /[A-Z]/.test(c) ? c : '#';
+}
+
+const collator = new Intl.Collator('en', { sensitivity: 'base', numeric: true });
+
+function sortByName<T extends { name: string }>(rows: T[], dir: 'asc' | 'desc'): T[] {
+  const sign = dir === 'asc' ? 1 : -1;
+  return rows
+    .map((r, i) => ({ r, i, hash: letterOf(r.name) === '#' }))
+    .sort(
+      (a, b) =>
+        sign * (Number(a.hash) - Number(b.hash) || collator.compare(a.r.name.trim(), b.r.name.trim())) ||
+        a.i - b.i,
+    )
+    .map((x) => x.r);
+}
+
+/** mailto: / tel: targets. A phone number with nothing dialable in it gets no link. */
+const telHref = (phone: string) => {
+  const d = phone.replace(/[^\d+]/g, '');
+  return /\d/.test(d) ? `tel:${d}` : null;
+};
+
+// A solid hairline under a link says "link" without a hover; the dashed rule
+// stays reserved for the two fields that can be edited here.
+const linkCls =
+  'inline-flex min-h-11 max-w-full items-center text-sm text-neutral-600 underline decoration-neutral-300 underline-offset-4 hover:text-brand-700 hover:decoration-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 rounded';
 
 /** Role and source as filter/edit choices, the database's values first. */
 async function vocabulary() {
@@ -172,11 +218,14 @@ export default async function ContactsPage({
     and.push({ source: source === VOCAB_NONE ? null : { equals: source, mode: 'insensitive' } });
   const where: Prisma.ContactWhereInput = and.length ? { AND: and } : {};
 
-  const [contacts, matching, total, vocab] = await Promise.all([
+  const byName = sort === 'name';
+  const [fetched, matching, total, vocab] = await Promise.all([
     prisma.contact.findMany({
       where,
       orderBy: orderFor(sort, dir),
-      take: PAGE_SIZE,
+      // The name sort is collated here, not by the database (see below), so it
+      // needs everybody who matches before it can cut the page.
+      ...(byName ? {} : { take: PAGE_SIZE }),
       select: {
         id: true,
         name: true,
@@ -194,6 +243,14 @@ export default async function ContactsPage({
     prisma.contact.count(),
     vocabulary(),
   ]);
+
+  // The database collates in "C": every capital before every lower-case name,
+  // and "Sébastien" after "Svend". Under the name sort that would put "felix"
+  // after "Werlen" and split the letter headings, so the name sort is ordered
+  // here by the way people read an alphabet: accents and case ignored,
+  // A–Z first, anything else (digits, other scripts) together under "#" at the
+  // end. Ties fall back to the stored order. The page is cut after sorting.
+  const contacts = byName ? sortByName(fetched, dir).slice(0, PAGE_SIZE) : fetched;
 
   // The filter lists carry the active value even when nobody has it any more
   // (a link sent last week), so the box never shows "All" over a filtered list.
@@ -226,6 +283,17 @@ export default async function ContactsPage({
     : matching > contacts.length
       ? `${contacts.length} shown · ${total} in all`
       : `${total} ${total === 1 ? 'person' : 'people'}`;
+
+  // Letter headings belong to the name sort alone: under any other order the
+  // letters would jump about and mean nothing.
+  let prevLetter = '';
+  const rows = contacts.map((c) => {
+    if (sort !== 'name') return { c, head: null as string | null };
+    const letter = letterOf(c.name);
+    const head = letter !== prevLetter ? letter : null;
+    prevLetter = letter;
+    return { c, head };
+  });
 
   return (
     <div>
@@ -299,8 +367,8 @@ export default async function ContactsPage({
             <>
               <p className="font-medium text-neutral-800">No contacts yet</p>
               <p className="mt-1 text-sm text-neutral-500 max-w-md mx-auto">
-                People you meet at a stand, or who fill in the form on the card page, land here with
-                what they agreed to.
+                People you meet at a stand, or who fill in the form on the card page, land here —
+                scan a card and it writes the contact for you.
               </p>
               <Link href="/contacts/new" className="mt-4 inline-block">
                 <Button size="lg">Add the first contact</Button>
@@ -310,97 +378,117 @@ export default async function ContactsPage({
         </Card>
       ) : (
         <Card className="overflow-hidden">
-          {/* Desktop: a table. Fixed layout, so a long e-mail is cut with an
-              ellipsis in its own column instead of pushing the others around.
-              Phone, source and date appear from lg; the badge never wraps. */}
+          {/* Desktop: an address book in a table. The person is one cell: the
+              name leads, the company sits under it. Role and From are the only
+              editable cells; e-mail and phone are links, and an empty one is
+              an empty cell. Letter headings only under the name sort. */}
           <div className="hidden md:block">
             <table className="w-full table-fixed text-sm">
               <caption className="sr-only">
                 Contacts, sorted by {SORTS[sort].label.toLowerCase()},{' '}
-                {dir === 'asc' ? 'ascending' : 'descending'}. Name, company, role, source, e-mail
-                and phone can be edited in place.
+                {dir === 'asc' ? 'ascending' : 'descending'}. Role and source can be edited in place;
+                open a contact to change anything else.
               </caption>
               <thead className="bg-neutral-50 text-left text-neutral-600">
                 <tr>
-                  <SortTh col="name" label="Name" view={view} className="w-[22%] lg:w-[14%]" />
-                  <SortTh col="role" label="Role" view={view} className="w-[14%] lg:w-[11%]" />
-                  <SortTh col="company" label="Company" view={view} className="w-[19%] lg:w-[12%]" />
-                  <Th className="w-[25%] lg:w-[15%]">E-mail</Th>
-                  <Th className="hidden w-[11.5%] lg:table-cell">Phone</Th>
-                  <Th className="hidden w-[11.5%] lg:table-cell">From</Th>
-                  <SortTh col="added" label="Added" view={view} className="hidden w-[6%] lg:table-cell" />
+                  <th scope="col" className="w-[30%] px-2 py-1 font-medium lg:w-[27%]">
+                    <span className="flex flex-wrap items-center">
+                      <SortLink col="name" label="Name" view={view} />
+                      <SortLink col="company" label="Company" view={view} />
+                    </span>
+                  </th>
+                  <SortTh col="role" label="Role" view={view} className="w-[16%] lg:w-[13%]" />
+                  <Th className="w-[16%] lg:w-[13%]">From</Th>
+                  <Th className="w-[30%] lg:w-[20%]">E-mail</Th>
+                  <Th className="hidden w-[14%] lg:table-cell">Phone</Th>
+                  <SortTh col="added" label="Added" view={view} className="hidden w-[8%] lg:table-cell" />
                   <th scope="col" className="w-12 px-1 py-3">
                     <span className="sr-only">Open</span>
                   </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-100">
-                {contacts.map((c) => (
-                  <tr key={c.id} className="align-top hover:bg-neutral-50 focus-within:bg-neutral-50">
-                    <td className="px-2 py-1.5">
-                      <InlineField id={c.id} field="name" value={c.name} label="Name" />
-                    </td>
-                    <td className="px-2 py-1.5">
-                      <InlineField
-                        id={c.id}
-                        field="role"
-                        value={c.role}
-                        label="Role"
-                        options={vocab.roleEdit}
-                        newLabel="New role"
-                        labelKind="role"
-                      />
-                    </td>
-                    <td className="px-2 py-1.5">
-                      <InlineField id={c.id} field="company" value={c.company} label="Company" />
-                    </td>
-                    <td className="px-2 py-1.5">
-                      <InlineField
-                        id={c.id}
-                        field="email"
-                        value={c.email}
-                        label="E-mail"
-                        type="email"
-                        inputMode="email"
-                        autoComplete="off"
-                      />
-                    </td>
-                    <td className="hidden px-2 py-1.5 lg:table-cell">
-                      <InlineField
-                        id={c.id}
-                        field="phone"
-                        value={c.phone}
-                        label="Phone"
-                        type="tel"
-                        inputMode="tel"
-                        autoComplete="off"
-                      />
-                    </td>
-                    <td className="hidden px-2 py-1.5 lg:table-cell">
-                      <InlineField
-                        id={c.id}
-                        field="source"
-                        value={c.source}
-                        label="From"
-                        options={vocab.sourceEdit}
-                        newLabel="New source"
-                        labelKind="source"
-                      />
-                    </td>
-                    <td className="hidden px-2 py-1.5 text-neutral-500 tabular-nums whitespace-nowrap lg:table-cell">
-                      <span className="flex min-h-11 items-center">{fmtDateShortLux(c.createdAt)}</span>
-                    </td>
-                    <td className="px-2 py-1.5">
-                      <Link
-                        href={`/contacts/${c.id}`}
-                        aria-label={`Open ${c.name}${c._count.tasks ? `, ${c._count.tasks} task${c._count.tasks === 1 ? '' : 's'}` : ''}`}
-                        title={c._count.tasks ? `${c._count.tasks} task${c._count.tasks === 1 ? '' : 's'}` : 'Open'}
-                        className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-brand-700 hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
-                      >
-                        <span aria-hidden="true">→</span>
-                      </Link>
-                    </td>
-                  </tr>
+                {rows.map(({ c, head }) => (
+                  <Fragment key={c.id}>
+                    {head && (
+                      <tr className="bg-neutral-50">
+                        <th
+                          scope="rowgroup"
+                          colSpan={7}
+                          className="px-4 py-1.5 text-left text-sm font-semibold text-neutral-700"
+                        >
+                          {head}
+                        </th>
+                      </tr>
+                    )}
+                    <tr className="align-middle hover:bg-neutral-50 focus-within:bg-neutral-50">
+                      <td className="px-2 py-2">
+                        <Link
+                          href={`/contacts/${c.id}`}
+                          className="block min-h-11 min-w-0 rounded px-1 py-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                        >
+                          <span className="block truncate text-base font-semibold text-neutral-900">
+                            {c.name}
+                          </span>
+                          {c.company && (
+                            <span className="block truncate text-sm text-neutral-600">{c.company}</span>
+                          )}
+                        </Link>
+                      </td>
+                      <td className="px-2 py-2">
+                        <InlineField
+                          id={c.id}
+                          field="role"
+                          value={c.role}
+                          label="Role"
+                          options={vocab.roleEdit}
+                          newLabel="New role"
+                          labelKind="role"
+                        />
+                      </td>
+                      <td className="px-2 py-2">
+                        <InlineField
+                          id={c.id}
+                          field="source"
+                          value={c.source}
+                          label="From"
+                          options={vocab.sourceEdit}
+                          newLabel="New source"
+                          labelKind="source"
+                        />
+                      </td>
+                      <td className="px-2 py-2">
+                        {c.email && (
+                          <a href={`mailto:${c.email}`} className={linkCls} title={c.email}>
+                            <span className="truncate">{c.email}</span>
+                          </a>
+                        )}
+                      </td>
+                      <td className="hidden px-2 py-2 lg:table-cell">
+                        {c.phone &&
+                          (telHref(c.phone) ? (
+                            <a href={telHref(c.phone)!} className={linkCls}>
+                              <span className="truncate tabular-nums">{c.phone}</span>
+                            </a>
+                          ) : (
+                            <span className="text-sm text-neutral-600">{c.phone}</span>
+                          ))}
+                      </td>
+                      <td className="hidden px-2 py-2 text-xs text-neutral-500 tabular-nums whitespace-nowrap lg:table-cell">
+                        {fmtDateShortLux(c.createdAt)}
+                      </td>
+                      <td className="px-2 py-2">
+                        <Link
+                          href={`/contacts/${c.id}`}
+                          aria-label={`Open ${c.name}${c._count.tasks ? `, ${c._count.tasks} task${c._count.tasks === 1 ? '' : 's'}` : ''}`}
+                          title={c._count.tasks ? `${c._count.tasks} task${c._count.tasks === 1 ? '' : 's'}` : 'Open'}
+                          className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-neutral-600 hover:bg-neutral-100 hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                        >
+                          <span aria-hidden="true">→</span>
+                        </Link>
+                      </td>
+                    </tr>
+                  </Fragment>
                 ))}
               </tbody>
             </table>
@@ -408,7 +496,7 @@ export default async function ContactsPage({
 
           {/* Phone: one card per person. Nothing to scroll sideways for (§5). */}
           <div className="md:hidden flex flex-wrap items-center gap-2 border-b border-neutral-100 px-4 py-2">
-            <span className="text-xs text-neutral-500">Sort</span>
+            <span className="text-xs text-neutral-600">Sort</span>
             {(Object.keys(SORTS) as SortKey[]).map((key) => {
               const active = sort === key;
               const nextDir = active ? (dir === 'asc' ? 'desc' : 'asc') : defaultDir(key);
@@ -431,38 +519,51 @@ export default async function ContactsPage({
           </div>
 
           <ul className="md:hidden divide-y divide-neutral-100">
-            {contacts.map((c) => (
-              <li key={c.id}>
-                <Link
-                  href={`/contacts/${c.id}`}
-                  className="block p-4 pb-2 min-h-11 active:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-500"
-                >
-                  <div className="flex items-baseline justify-between gap-3">
-                    <span className="min-w-0 font-medium text-neutral-900 break-words">
-                      {c.name}
+            {rows.map(({ c, head }) => (
+              <Fragment key={c.id}>
+                {head && (
+                  <li className="bg-neutral-50 px-4 py-1.5">
+                    <h2 className="text-sm font-semibold text-neutral-700">{head}</h2>
+                  </li>
+                )}
+                <li className="pb-2">
+                  <Link
+                    href={`/contacts/${c.id}`}
+                    className="block min-h-11 px-4 pb-1 pt-3 active:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-500"
+                  >
+                    <span className="flex items-baseline justify-between gap-3">
+                      <span className="min-w-0 break-words text-lg font-semibold leading-snug text-neutral-900">
+                        {c.name}
+                      </span>
+                      <span className="shrink-0 text-xs tabular-nums text-neutral-500">
+                        {fmtDateShortLux(c.createdAt)}
+                      </span>
                     </span>
-                  </div>
-                  <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center rounded-full bg-neutral-100 px-2 py-0.5 text-xs font-medium text-neutral-700">
-                      {contactRoleLabel(c.role) ?? 'No role'}
-                    </span>
-                    <span className="min-w-0 text-xs text-neutral-500 break-words">
-                      {[c.company, contactSourceShort(c.source)].filter(Boolean).join(' · ')}
-                    </span>
-                  </div>
-                </Link>
-                {/* Editing is a labelled form-like block, not a 30 px box
-                    wedged beside text (§5, rule 6). */}
-                <details className="group px-4 pb-3">
-                  <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between rounded-lg border border-neutral-200 px-3 text-sm font-medium text-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 [&::-webkit-details-marker]:hidden">
-                    <span>Edit details</span>
-                    <span aria-hidden="true" className="text-neutral-500 group-open:rotate-180">
-                      ▾
-                    </span>
-                  </summary>
-                  <div className="mt-3 space-y-3">
-                    <InlineField id={c.id} field="name" value={c.name} label="Name" stacked />
-                    <InlineField id={c.id} field="company" value={c.company} label="Company" stacked />
+                    {c.company && (
+                      <span className="block break-words text-sm text-neutral-600">{c.company}</span>
+                    )}
+                  </Link>
+                  {(c.email || c.phone) && (
+                    <div className="flex flex-wrap gap-x-4 px-4">
+                      {c.email && (
+                        <a href={`mailto:${c.email}`} className={`${linkCls} break-all`}>
+                          {c.email}
+                        </a>
+                      )}
+                      {c.phone &&
+                        (telHref(c.phone) ? (
+                          <a href={telHref(c.phone)!} className={linkCls}>
+                            <span className="tabular-nums">{c.phone}</span>
+                          </a>
+                        ) : (
+                          <span className="inline-flex min-h-11 items-center text-sm text-neutral-600">
+                            {c.phone}
+                          </span>
+                        ))}
+                    </div>
+                  )}
+                  {/* The two editable facts, quiet pills on their own row. */}
+                  <div className="grid grid-cols-2 gap-2 px-4">
                     <InlineField
                       id={c.id}
                       field="role"
@@ -470,8 +571,8 @@ export default async function ContactsPage({
                       label="Role"
                       options={vocab.roleEdit}
                       newLabel="New role"
-                        labelKind="role"
-                      stacked
+                      labelKind="role"
+                      variant="chip"
                     />
                     <InlineField
                       id={c.id}
@@ -481,36 +582,16 @@ export default async function ContactsPage({
                       options={vocab.sourceEdit}
                       newLabel="New source"
                       labelKind="source"
-                      stacked
-                    />
-                    <InlineField
-                      id={c.id}
-                      field="email"
-                      value={c.email}
-                      label="E-mail"
-                      type="email"
-                      inputMode="email"
-                      autoComplete="off"
-                      stacked
-                    />
-                    <InlineField
-                      id={c.id}
-                      field="phone"
-                      value={c.phone}
-                      label="Phone"
-                      type="tel"
-                      inputMode="tel"
-                      autoComplete="off"
-                      stacked
+                      variant="chip"
                     />
                   </div>
-                </details>
-              </li>
+                </li>
+              </Fragment>
             ))}
           </ul>
 
           {matching > contacts.length && (
-            <p className="border-t border-neutral-100 px-4 py-3 text-xs text-neutral-500">
+            <p className="border-t border-neutral-100 px-4 py-3 text-xs text-neutral-600">
               The first {contacts.length} are shown, of {matching}. Narrow the list with a filter or
               a search to reach the rest.
             </p>

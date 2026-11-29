@@ -45,5 +45,10 @@ export function checkVocab(raw: string, what: 'role' | 'source'): { key: string 
   return { key };
 }
 
-export const EDITABLE_FIELDS = ['name', 'company', 'role', 'source', 'email', 'phone'] as const;
+/**
+ * What the list may edit in place. Only the two choice fields: everything else
+ * about a person is edited inside the contact card (ContactForm). The server
+ * action checks against this list itself and refuses anything else.
+ */
+export const EDITABLE_FIELDS = ['role', 'source'] as const;
 export type EditableField = (typeof EDITABLE_FIELDS)[number];

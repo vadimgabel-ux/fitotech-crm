@@ -6,76 +6,60 @@ import { VOCAB_MAX, normaliseVocab, type EditableField } from '@/lib/contact-fie
 import { contactRoleLabel, contactSourceShort } from '@/lib/office';
 import { updateContactField } from './actions';
 
-// Edit in place, one field at a time.
+// Edit in place — Role and From only. Everything else about a person is edited
+// inside the contact card.
 //
-//   click / Enter on the value  → it becomes an input
-//   Enter or leaving the input   → saves; the new value is on screen at once
-//   Escape                       → puts the old value back, saves nothing
+//   pick a value in the select   → saves; the new value is on screen at once
+//   pick "+ New …"               → a text box; Enter adds, Escape cancels
 //   the server says no           → the old value comes back and the reason is
 //                                  written under it, in words, until the next try
 //
-// Text fields are a button at rest with a visible border (nothing hover-only,
-// §4) that turns into an input. Role and source are a real <select> at rest —
-// the browser's own picker, which is the right thing on a phone — whose last
-// option is "New …", which swaps in a text box. The stored key is normalised
-// by the server (src/lib/contact-fields.ts); the label here is derived from it.
+// The control is a real <select> at rest (the browser's own picker, which is
+// the right thing on a phone). Its dashed rule is the editing affordance, and
+// this is the only place in the list that has one. The stored key is
+// normalised by the server (src/lib/contact-fields.ts); the label here is
+// derived from it.
 
 type Option = { value: string; label: string };
 
 type Props = {
   id: string; // the contact
-  field: EditableField;
+  field: EditableField; // 'role' | 'source'
   value: string | null; // what the server last said
-  label: string; // "Company" — for aria and the phone's visible label
-  placeholder?: string; // shown, greyed, when empty
-  options?: Option[]; // choice fields only
-  newLabel?: string; // choice fields: "New role"
-  type?: 'text' | 'email' | 'tel';
-  inputMode?: 'text' | 'email' | 'tel';
-  autoComplete?: string;
-  /** Phone cards: the label is visible above, and the control is full width. */
-  stacked?: boolean;
-  /** Extra classes for the control (the table sets widths through the cell). */
-  className?: string;
+  label: string; // "Role" — for aria
+  options: Option[];
+  newLabel: string; // "New role"
   /** How a stored key reads on screen (functions cannot cross from the server). */
-  labelKind?: 'role' | 'source';
+  labelKind: 'role' | 'source';
+  /** `cell`: a dashed underline in the desktop table. `chip`: a 44 px pill on a phone card, filling its grid cell. */
+  variant?: 'cell' | 'chip';
 };
 
 const NEW = '\u0001new'; // a control character, which checkVocab refuses in a real key
 
-// Always visible, never hover-only (§4): a dashed rule under the value at rest on
-// the desk, a full box on the phone where the control stands alone on its row,
-// and a solid brand-coloured box while it is being edited.
 const box =
-  'w-full min-h-11 bg-transparent text-left text-[15px] text-neutral-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500';
-const rest =
-  'rounded-none border-0 border-b border-dashed border-neutral-400 px-1 aria-[invalid=true]:border-red-600 md:focus-visible:rounded';
-const restStacked = 'rounded-lg border border-neutral-300 bg-white px-3';
-const editBox = 'rounded-lg border border-brand-500 bg-white px-2.5';
+  'min-h-11 bg-transparent text-left text-neutral-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500';
+const cell =
+  'w-full rounded-none border-0 border-b border-dashed border-neutral-400 px-1 text-xs aria-[invalid=true]:border-red-600 md:focus-visible:rounded';
+const chip =
+  'w-full rounded-full border border-dashed border-neutral-400 bg-white pl-3 pr-8 text-sm aria-[invalid=true]:border-red-600';
+const editBox = 'rounded-lg border border-brand-500 bg-white px-2.5 text-[15px] text-neutral-900';
 
-export function InlineField(props: Props) {
-  const { id, field, value, label, placeholder, stacked, className } = props;
+export function InlineField({ id, field, value, label, options, newLabel, labelKind, variant = 'cell' }: Props) {
   const display =
-    props.labelKind === 'source'
-      ? contactSourceShort
-      : props.labelKind === 'role'
-        ? (v: string) => contactRoleLabel(v) ?? v
-        : undefined;
+    labelKind === 'source' ? contactSourceShort : (v: string) => contactRoleLabel(v) ?? v;
   const uid = useId();
-  const choice = props.options !== undefined;
 
   // `shown` is what the screen says; `value` is what the server last confirmed.
   // They differ only between a save starting and the server answering.
   const [shown, setShown] = useState<string | null>(value);
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState('');
   const [adding, setAdding] = useState(false);
+  const [draft, setDraft] = useState('');
   const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [error, setError] = useState<string | null>(null);
   const [, startTransition] = useTransition();
 
   const inputRef = useRef<HTMLInputElement>(null);
-  const buttonRef = useRef<HTMLButtonElement>(null);
   const selectRef = useRef<HTMLSelectElement>(null);
   const settled = useRef(false); // Enter/Escape already decided; ignore the blur that follows
   const refocus = useRef(false);
@@ -89,14 +73,13 @@ export function InlineField(props: Props) {
   }, [value]);
 
   useEffect(() => {
-    if (editing) {
+    if (adding) {
       inputRef.current?.focus();
-      inputRef.current?.select();
     } else if (refocus.current) {
       refocus.current = false;
-      (buttonRef.current ?? selectRef.current)?.focus();
+      selectRef.current?.focus();
     }
-  }, [editing, adding]);
+  }, [adding]);
 
   useEffect(() => {
     if (status !== 'saved') return;
@@ -108,20 +91,14 @@ export function InlineField(props: Props) {
     const previous = shown;
     // Compare what would be stored, not what was typed: re-typing "Chef" over
     // "chef" is not a change.
-    const same = choice
-      ? normaliseVocab(raw) === normaliseVocab(previous)
-      : raw.trim() === (previous ?? '').trim();
-    if (same) {
-      setEditing(false);
+    if (normaliseVocab(raw) === normaliseVocab(previous)) {
       setAdding(false);
       return;
     }
-    const optimistic = choice ? normaliseVocab(raw) : raw.trim() || null;
-    setShown(optimistic);
+    setShown(normaliseVocab(raw));
     const mine = ++seq.current;
     setStatus('saving');
     setError(null);
-    setEditing(false);
     setAdding(false);
     startTransition(async () => {
       try {
@@ -144,14 +121,6 @@ export function InlineField(props: Props) {
     });
   }
 
-  function begin() {
-    settled.current = false;
-    setError(null);
-    if (status === 'error') setStatus('idle');
-    setDraft(shown ?? '');
-    setEditing(true);
-  }
-
   function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
     if (e.key === 'Enter') {
       e.preventDefault();
@@ -162,7 +131,6 @@ export function InlineField(props: Props) {
       e.preventDefault();
       settled.current = true;
       refocus.current = true;
-      setEditing(false);
       setAdding(false);
       setDraft('');
     }
@@ -171,9 +139,8 @@ export function InlineField(props: Props) {
   function onBlur() {
     if (settled.current) return;
     settled.current = true;
-    // Leaving an empty "new role" box is a change of mind, not a request to clear.
-    if (adding && !draft.trim()) {
-      setEditing(false);
+    // Leaving an empty "new …" box is a change of mind, not a request to clear.
+    if (!draft.trim()) {
       setAdding(false);
       return;
     }
@@ -181,9 +148,78 @@ export function InlineField(props: Props) {
   }
 
   const saving = status === 'saving';
-  const status_ = (
-    <>
-      {/* A polite, visible-and-audible account of what happened. */}
+  const inputId = `${uid}-in`;
+  const isChip = variant === 'chip';
+
+  const opts = options.slice();
+  if (shown && !opts.some((o) => o.value === shown)) {
+    opts.push({ value: shown, label: display(shown) });
+  }
+
+  return (
+    <div className={'relative min-w-0'}>
+      <label htmlFor={inputId} className="sr-only">
+        {adding ? newLabel : label}
+      </label>
+      {adding ? (
+        <>
+          <input
+            id={inputId}
+            ref={inputRef}
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={onKeyDown}
+            onBlur={onBlur}
+            type="text"
+            inputMode="text"
+            autoComplete="off"
+            spellCheck={false}
+            maxLength={VOCAB_MAX}
+            placeholder={newLabel}
+            enterKeyHint="done"
+            className={cn(box, editBox, 'w-full')}
+          />
+          <span className="mt-0.5 block text-xs text-neutral-600">Enter to add, Escape to cancel</span>
+        </>
+      ) : (
+        <>
+          <select
+            id={inputId}
+            ref={selectRef}
+            value={shown ?? ''}
+            aria-busy={saving || undefined}
+            aria-invalid={status === 'error' || undefined}
+            onChange={(e) => {
+              if (e.target.value === NEW) {
+                settled.current = false;
+                setDraft('');
+                setAdding(true);
+              } else {
+                save(e.target.value);
+              }
+            }}
+            className={cn(box, isChip ? chip : cell, 'appearance-none truncate', !isChip && 'pr-5')}
+          >
+            <option value="">Not recorded</option>
+            {opts.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+            <option value={NEW}>{`+ ${newLabel}`}</option>
+          </select>
+          <span
+            aria-hidden="true"
+            className={cn(
+              'pointer-events-none absolute top-1/2 -translate-y-1/2 text-xs text-neutral-600',
+              isChip ? 'right-3' : 'right-1',
+            )}
+          >
+            ▾
+          </span>
+        </>
+      )}
+      {/* A polite, audible account of what happened. */}
       <span aria-live="polite" className="sr-only">
         {saving ? `Saving ${label}` : status === 'saved' ? `${label} saved` : ''}
       </span>
@@ -205,127 +241,6 @@ export function InlineField(props: Props) {
           {error}
         </span>
       )}
-    </>
-  );
-
-  const inputId = `${uid}-in`;
-  const labelEl = (
-    <label
-      htmlFor={inputId}
-      className={stacked ? 'mb-1.5 block text-sm font-medium text-neutral-700' : 'sr-only'}
-    >
-      {adding ? props.newLabel ?? label : label}
-    </label>
-  );
-
-  let control: React.ReactNode;
-
-  if (editing) {
-    control = (
-      <>
-        {labelEl}
-        <input
-          id={inputId}
-          ref={inputRef}
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={onKeyDown}
-          onBlur={onBlur}
-          type={adding ? 'text' : (props.type ?? 'text')}
-          inputMode={adding ? 'text' : props.inputMode}
-          autoComplete={adding ? 'off' : props.autoComplete}
-          autoCapitalize={field === 'email' ? 'none' : undefined}
-          spellCheck={false}
-          maxLength={adding ? VOCAB_MAX : field === 'name' ? 200 : undefined}
-          placeholder={adding ? props.newLabel : placeholder}
-          enterKeyHint="done"
-          className={cn(box, editBox, className)}
-        />
-        {adding && (
-          <span className="mt-0.5 block text-xs text-neutral-500">
-            Enter to add, Escape to cancel
-          </span>
-        )}
-      </>
-    );
-  } else if (choice) {
-    const opts = props.options!.slice();
-    if (shown && !opts.some((o) => o.value === shown)) {
-      opts.push({ value: shown, label: display ? display(shown) : shown });
-    }
-    control = (
-      <>
-        {labelEl}
-        <select
-          id={inputId}
-          ref={selectRef}
-          value={shown ?? ''}
-          aria-busy={saving || undefined}
-          aria-invalid={status === 'error' || undefined}
-          onChange={(e) => {
-            if (e.target.value === NEW) {
-              settled.current = false;
-              setDraft('');
-              setAdding(true);
-              setEditing(true);
-            } else {
-              save(e.target.value);
-            }
-          }}
-          className={cn(
-            box,
-            stacked ? restStacked : rest,
-            'appearance-none pr-6',
-            className,
-          )}
-        >
-          <option value="">Not recorded</option>
-          {opts.map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
-            </option>
-          ))}
-          <option value={NEW}>{`+ ${props.newLabel ?? 'New…'}`}</option>
-        </select>
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 text-xs text-neutral-600"
-        >
-          ▾
-        </span>
-      </>
-    );
-  } else {
-    const text = shown ? (display ? display(shown) : shown) : null;
-    control = (
-      <>
-        {stacked && (
-          <span id={`${uid}-lab`} className="mb-1.5 block text-sm font-medium text-neutral-700">
-            {label}
-          </span>
-        )}
-        <button
-          ref={buttonRef}
-          type="button"
-          onClick={begin}
-          aria-busy={saving || undefined}
-          aria-labelledby={stacked ? `${uid}-lab ${uid}-val` : undefined}
-          aria-label={stacked ? undefined : `${label}: ${text ?? 'empty'}. Edit`}
-          title={text ?? undefined}
-          className={cn(box, stacked ? restStacked : rest, 'block truncate', className)}
-        >
-          <span id={`${uid}-val`} className={cn('block truncate', !text && 'text-neutral-500')}>
-            {text ?? placeholder ?? `Add ${label.toLowerCase()}`}
-          </span>
-        </button>
-      </>
-    );
-  }
-
-  return (
-    <div className="relative min-w-0">
-      {control}
-      {status_}
     </div>
   );
 }

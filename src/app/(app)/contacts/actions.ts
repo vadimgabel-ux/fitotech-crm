@@ -39,8 +39,14 @@ const schema = z.object({
 
 // The same two keys the list stores: "Chef" typed in the form is `chef`.
 function parse(formData: FormData) {
-  const role = checkVocab(String(formData.get('role') ?? ''), 'role');
-  const source = checkVocab(String(formData.get('source') ?? ''), 'source');
+  // "__new" is the picker's own sentinel for "let me type one"; it must never
+  // reach the database as a role or a source of its own.
+  const raw = (field: string) => {
+    const v = String(formData.get(field) ?? '');
+    return v === '__new' ? '' : v;
+  };
+  const role = checkVocab(raw('role'), 'role');
+  const source = checkVocab(raw('source'), 'source');
   const bad = role.error ?? source.error;
   if (bad) return { success: false as const, error: { issues: [{ message: bad }] } };
   return schema.safeParse({
@@ -59,8 +65,17 @@ function parse(formData: FormData) {
   });
 }
 
-function dataFrom(v: z.infer<typeof schema>) {
+function dataFrom(v: z.infer<typeof schema>, formData?: FormData) {
+  // notice and mailed are no longer on the contact form. They still hold the
+  // sentences collected before the consent field was removed, so a save must
+  // leave them alone rather than blanking them — only write them when the
+  // submitted form actually carried the field.
+  const consent =
+    formData && formData.has('notice')
+      ? { notice: v.notice || null, mailed: v.mailed === 'on' }
+      : {};
   return {
+    ...consent,
     name: v.name,
     company: v.company || null,
     email: v.email ? v.email.toLowerCase() : null,
@@ -70,8 +85,6 @@ function dataFrom(v: z.infer<typeof schema>) {
     owner: v.owner || null,
     eventTag: v.eventTag || null,
     source: v.source || null,
-    notice: v.notice || null,
-    mailed: v.mailed === 'on',
     note: v.note || null,
   };
 }
@@ -91,7 +104,7 @@ export async function createContact(_prev: string | null, formData: FormData) {
   if (!parsed.success) return parsed.error.issues[0]?.message ?? 'Could not save this contact.';
 
   const created = await prisma.contact.create({
-    data: { ...dataFrom(parsed.data), source: parsed.data.source || 'manual' },
+    data: { ...dataFrom(parsed.data, formData), source: parsed.data.source || 'manual' },
     select: { id: true },
   });
   revalidateContacts(created.id);
@@ -106,7 +119,7 @@ export async function updateContact(id: string, _prev: string | null, formData: 
   const exists = await prisma.contact.findUnique({ where: { id }, select: { id: true } });
   if (!exists) return 'That contact no longer exists.';
 
-  await prisma.contact.update({ where: { id }, data: dataFrom(parsed.data) });
+  await prisma.contact.update({ where: { id }, data: dataFrom(parsed.data, formData) });
   revalidateContacts(id);
   redirect(`/contacts/${id}`);
 }
@@ -124,9 +137,10 @@ export async function deleteContact(formData: FormData) {
 
 // ── Edit in place ───────────────────────────────────────────────────────────
 //
-// One field at a time, from the list. It runs the same zod rules as the form
-// (src/lib/contact-fields.ts) and stores exactly what the form would store:
-// e-mail lower-cased, blanks as null, role and source as lower-case keys.
+// Role and source only, from the list; the rest of a person is edited in the
+// contact card. It stores exactly what the form would store: lower-case keys,
+// blank as null. The field name comes from the client, so it is checked here
+// against EDITABLE_FIELDS and never trusted.
 
 export type FieldResult = { ok: true; value: string | null } | { ok: false; error: string };
 
@@ -136,31 +150,19 @@ export async function updateContactField(
   raw: string,
 ): Promise<FieldResult> {
   await requireUser();
-  if (!(EDITABLE_FIELDS as readonly string[]).includes(field)) {
-    return { ok: false, error: 'That field cannot be edited here.' };
+  if (typeof field !== 'string' || !(EDITABLE_FIELDS as readonly string[]).includes(field)) {
+    return { ok: false, error: 'That field cannot be edited here. Open the contact to change it.' };
   }
   const f = field as EditableField;
   const text = typeof raw === 'string' ? raw : '';
 
-  let value: string | null;
-  if (f === 'role' || f === 'source') {
-    const v = checkVocab(text, f);
-    if (v.error) return { ok: false, error: v.error };
-    value = v.key;
-  } else {
-    const rule = f === 'name' ? nameField : f === 'email' ? emailField : looseTextField;
-    const parsed = rule.safeParse(text);
-    if (!parsed.success) {
-      return { ok: false, error: parsed.error.issues[0]?.message ?? 'Could not save this.' };
-    }
-    const v = (parsed.data ?? '') as string;
-    value = f === 'email' ? (v ? v.toLowerCase() : null) : v || null;
-  }
+  const v = checkVocab(text, f);
+  if (v.error) return { ok: false, error: v.error };
+  const value = v.key;
 
   try {
     const exists = await prisma.contact.findUnique({ where: { id }, select: { id: true } });
     if (!exists) return { ok: false, error: 'This contact no longer exists. Reload.' };
-    // `name` is required, so it is never null here (min(1) above).
     await prisma.contact.update({ where: { id }, data: { [f]: value } });
   } catch {
     return { ok: false, error: 'Not saved: the server failed. Try again.' };
