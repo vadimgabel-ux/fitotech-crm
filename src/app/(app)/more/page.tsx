@@ -3,11 +3,11 @@ import { signOut } from '@/auth';
 import { requireUser } from '@/lib/session';
 import { Card } from '@/components/ui/Card';
 import { PageHeader } from '@/components/ui/PageHeader';
-import { LibraryIcon, OutreachIcon, PeopleIcon, SettingsIcon } from '@/components/NavIcons';
+import { LibraryIcon, PeopleIcon, SettingsIcon } from '@/components/NavIcons';
 
 export const dynamic = 'force-dynamic';
 
-// The fifth phone tab. Four of the seven groups earn a permanent place in the
+// The last phone tab. Four of the six groups earn a permanent place in the
 // thumb row; the rest live here, named and described, one tap away.
 //
 // This is not the old hamburger. The hamburger held everything, including the
@@ -22,13 +22,6 @@ type Row = {
 };
 
 const ROWS: Row[] = [
-  {
-    href: '/marketing/today',
-    label: 'Outreach',
-    hint: 'The agenda, the calendar and the channel queues',
-    Icon: OutreachIcon,
-    adminOnly: true,
-  },
   {
     href: '/documents',
     label: 'Library',

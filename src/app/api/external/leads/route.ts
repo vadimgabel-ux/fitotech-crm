@@ -1,10 +1,14 @@
 // Leads external API — bearer CRM_API_TOKEN.
 //   POST /api/external/leads  → create (or merge) a sales lead
-//   GET  /api/external/leads  → list leads (optional ?status= & ?segment=)
+//   GET  /api/external/leads  → list live leads (optional ?status= & ?segment=)
 //
-// Fed by the website order/demo forms (Astro /api/order) and by outreach.
+// Fed by the website order/demo forms (Astro /api/order).
 // A lead with the same email that is still open (not WON/LOST) is merged
 // rather than duplicated, so repeat form submissions don't pile up.
+//
+// Archived leads are invisible to both verbs. A name that was archived and
+// then writes in from the site is somebody getting in touch now: it must land
+// in the list as a new lead, not vanish into a row nobody is looking at.
 
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
@@ -59,7 +63,7 @@ export async function POST(req: Request) {
   // Merge into an existing OPEN lead with the same email, if any.
   if (email) {
     const existing = await prisma.lead.findFirst({
-      where: { email, status: { notIn: ['WON', 'LOST'] } },
+      where: { email, status: { notIn: ['WON', 'LOST'] }, archivedAt: null },
       orderBy: { createdAt: 'desc' },
     });
     if (existing) {
@@ -108,6 +112,7 @@ export async function GET(req: Request) {
   const segment = url.searchParams.get('segment')?.toUpperCase();
   const leads = await prisma.lead.findMany({
     where: {
+      archivedAt: null,
       ...(status ? { status: status as LeadStatus } : {}),
       ...(segment ? { segment: segment as LeadSegment } : {}),
     },

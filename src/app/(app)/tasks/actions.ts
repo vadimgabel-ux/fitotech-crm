@@ -12,7 +12,8 @@ import { OFFICE_TASK_SOURCE, OFFICE_TASK_WHERE } from '@/lib/task-scope';
 // stays inside the office half of the Task table: a create stamps
 // OFFICE_TASK_SOURCE, and every update, toggle and delete first checks that the
 // row it was handed is an office row (OFFICE_TASK_WHERE). A task id typed into
-// the URL cannot reach a marketing task through these actions.
+// the URL cannot reach one of the campaign's leftover rows through these
+// actions (see src/lib/task-scope.ts).
 
 const schema = z.object({
   title: z.string().trim().min(1, 'A task needs a title.'),
@@ -32,6 +33,7 @@ const schema = z.object({
   // filed under, the contact to link, and where to go back to afterwards.
   clientId: z.string().trim().optional(),
   contactId: z.string().trim().optional(),
+  leadId: z.string().trim().optional(),
   backTo: z.string().trim().optional(),
 });
 
@@ -57,10 +59,11 @@ function revalidateTasks(id?: string) {
     revalidatePath(`/tasks/${id}`);
     revalidatePath(`/tasks/${id}/edit`);
   }
-  // A task can be shown on a contact's page through TaskContact, and on a
-  // client's through Task.clientId.
+  // A task can be shown on a contact's page through TaskContact, on a client's
+  // through Task.clientId and on a lead's through Task.leadId.
   revalidatePath('/contacts');
   revalidatePath('/clients');
+  revalidatePath('/leads');
 }
 
 function parse(formData: FormData) {
@@ -80,6 +83,7 @@ function parse(formData: FormData) {
     reminderMinutes: formData.get('reminderMinutes') ?? '',
     clientId: formData.get('clientId') ?? '',
     contactId: formData.get('contactId') ?? '',
+    leadId: formData.get('leadId') ?? '',
     backTo: formData.get('backTo') ?? '',
   });
 }
@@ -159,11 +163,15 @@ export async function createOfficeTask(_prev: string | null, formData: FormData)
     ? (await prisma.contact.findUnique({ where: { id: v.contactId }, select: { id: true } }))?.id ??
       null
     : null;
+  const leadId = v.leadId
+    ? (await prisma.lead.findUnique({ where: { id: v.leadId }, select: { id: true } }))?.id ?? null
+    : null;
 
   const created = await prisma.task.create({
     data: {
       title: v.title,
       clientId,
+      leadId,
       ...(contactId ? { contacts: { create: { contactId } } } : {}),
       notes: v.notes || null,
       dueAt,
@@ -184,6 +192,7 @@ export async function createOfficeTask(_prev: string | null, formData: FormData)
   revalidateTasks(created.id);
   if (clientId) revalidatePath(`/clients/${clientId}/edit`);
   if (contactId) revalidatePath(`/contacts/${contactId}`);
+  if (leadId) revalidatePath(`/leads/${leadId}`);
 
   // Back to the person whose page this was started from, if that is where it
   // came from; otherwise to the task that was just written.

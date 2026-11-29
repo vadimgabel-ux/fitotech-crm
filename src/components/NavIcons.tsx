@@ -94,21 +94,11 @@ export function LibraryIcon({ className }: IconProps) {
   );
 }
 
-export function OutreachIcon({ className }: IconProps) {
-  return (
-    <svg {...base} className={className}>
-      <path d="M3 7.5l9 5.5 9-5.5" />
-      <rect x="3" y="5" width="18" height="14" rx="2.5" />
-    </svg>
-  );
-}
-
 export const TAB_ICONS = {
   today: TodayIcon,
   grow: GrowIcon,
   people: PeopleIcon,
   money: MoneyIcon,
-  outreach: OutreachIcon,
   library: LibraryIcon,
   settings: SettingsIcon,
 } as const;

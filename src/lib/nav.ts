@@ -12,24 +12,25 @@
 //   "What needs doing today · who do I owe something to · what did the
 //    growing room produce · did anyone pay me."
 //
-// Seven groups, each one a question with an answer:
+// Six groups, each one a question with an answer:
 //
 //   Today     — the home screen. What needs attention, nothing else.
 //   People    — Contacts, Leads, Clients. Three views of a person.
 //   Money     — Orders, Invoices. Did we get paid.
 //   Grow      — Harvest, Measurements, Cartridges. The growing room.
-//   Outreach  — the daily sending work: agenda, calendar, channel queues.
 //   Library   — Documents.
 //   Settings  — admin and account.
 //
-// Leads live in People, not Outreach, because a lead is a person; the channel
-// workspaces (/leads/linkedin and friends) live in Outreach because they are
-// work queues, not people. That is the one place where the old URL layout and
-// the new structure disagree, and it is resolved by `groupFor` rather than by
-// moving a route.
+// There was a seventh, Outreach: an agenda, a calendar and three per-channel
+// sending queues under /leads, built for a cold e-mail campaign. The campaign
+// did not work and the group is gone (2026-11), along with the sending screens,
+// the cron routes and the "a lead is a slot in a sequence" reading of /leads.
+// A lead is a person who got in touch, and lives in People with the other two
+// views of a person — which is why `groupFor` no longer needs a narrow rule to
+// claim part of /leads for somewhere else.
 //
 // This file is the single source of truth for both navigations. The desktop
-// header renders `GROUPS`; the phone's bottom tab bar renders the five with
+// header renders `GROUPS`; the phone's bottom tab bar renders the four with
 // `tab: true`; the section bar under the header renders the current group's
 // sections. Adding a screen means adding it here, in a group, on purpose —
 // there is no longer a flat bar to drop it into.
@@ -42,7 +43,7 @@ export type NavSection = {
   adminOnly?: boolean;
 };
 
-export type GroupKey = 'today' | 'people' | 'money' | 'grow' | 'outreach' | 'library' | 'settings';
+export type GroupKey = 'today' | 'people' | 'money' | 'grow' | 'library' | 'settings';
 
 export type NavGroup = {
   key: GroupKey;
@@ -52,7 +53,7 @@ export type NavGroup = {
   /** Second level. One entry (or none) means no section bar is drawn. */
   sections: NavSection[];
   adminOnly?: boolean;
-  /** In the phone's bottom tab bar. Exactly five are, by design. */
+  /** In the phone's bottom tab bar. Exactly four are, by design. */
   tab?: boolean;
 };
 
@@ -107,19 +108,6 @@ export const GROUPS: NavGroup[] = [
     tab: true,
   },
   {
-    key: 'outreach',
-    label: 'Outreach',
-    href: '/marketing/today',
-    sections: [
-      { href: '/marketing/today', label: 'Agenda' },
-      { href: '/marketing/calendar', label: 'Calendar' },
-      { href: '/leads/linkedin', label: 'LinkedIn' },
-      { href: '/leads/instagram', label: 'Instagram' },
-      { href: '/leads/whatsapp', label: 'WhatsApp' },
-    ],
-    adminOnly: true,
-  },
-  {
     key: 'library',
     label: 'Library',
     href: '/documents',
@@ -136,7 +124,7 @@ export const GROUPS: NavGroup[] = [
   },
 ];
 
-/** The five phone destinations, in thumb order. `More` is added by the tab bar. */
+/** The four phone destinations, in thumb order. `More` is added by the tab bar. */
 export const TAB_GROUPS = GROUPS.filter((g) => g.tab);
 
 /** Groups that are not phone tabs — what /more offers. */
@@ -144,23 +132,17 @@ export const MORE_GROUPS = GROUPS.filter((g) => !g.tab);
 
 export const groupByKey = (key: GroupKey) => GROUPS.find((g) => g.key === key)!;
 
-const CHANNEL_PREFIXES = ['/leads/linkedin', '/leads/instagram', '/leads/whatsapp'];
-
 const startsWith = (path: string, prefix: string) =>
   path === prefix || path.startsWith(`${prefix}/`);
 
 /**
- * Which group a path belongs to. Order matters: the narrow rules (outreach's
- * channel queues inside /leads, the cartridge hub's legacy /admin deep links)
- * are tested before the broad ones they sit inside.
+ * Which group a path belongs to. Order matters: the narrow rules (the cartridge
+ * hub's legacy /admin deep links) are tested before the broad ones they sit
+ * inside.
  */
 export function groupFor(path: string): GroupKey | null {
   if (startsWith(path, '/today') || startsWith(path, '/dashboard')) return 'today';
 
-  // Outreach before People: the channel queues live under /leads.
-  if (startsWith(path, '/marketing') || CHANNEL_PREFIXES.some((p) => startsWith(path, p))) {
-    return 'outreach';
-  }
   if (
     startsWith(path, '/contacts') ||
     startsWith(path, '/scan') ||
@@ -197,11 +179,6 @@ export function groupFor(path: string): GroupKey | null {
 
 /** Is this section the one on screen? */
 export function sectionIsCurrent(sectionHref: string, path: string): boolean {
-  // The Leads section covers a lead's own page but not the channel queues,
-  // which belong to Outreach.
-  if (sectionHref === '/leads') {
-    return startsWith(path, '/leads') && !CHANNEL_PREFIXES.some((p) => startsWith(path, p));
-  }
   // The cartridge hub keeps its old deep links.
   if (sectionHref === '/cartridges') {
     return (

@@ -24,8 +24,8 @@ export type Duplicate = {
 
 /**
  * Does this e-mail already belong to somebody? Contacts first, then leads —
- * fifty contacts from one afternoon at an expo include people the outreach list
- * already knows, and a second row for the same address means two people writing
+ * fifty contacts from one afternoon at an expo include people already in the
+ * leads list, and a second row for the same address means two people writing
  * to them without seeing each other's letters.
  */
 export async function findByEmail(email: string): Promise<Duplicate | null> {
@@ -158,8 +158,7 @@ export async function saveScannedCard(card: ScannedCard): Promise<SavedCard> {
         createdById: card.userId,
         // "card" is the hub's own value for a task born from a business card,
         // and `src/lib/office.ts` already prints it as "From a contact card".
-        // Any non-null source keeps it in the office list and out of the
-        // outreach agenda (src/lib/task-scope.ts).
+        // Any non-null source keeps it in the task list (src/lib/task-scope.ts).
         source: 'card',
         contacts: { create: { contactId: contact.id } },
       },

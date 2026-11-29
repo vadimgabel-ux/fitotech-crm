@@ -20,7 +20,8 @@ export const dynamic = 'force-dynamic';
 // What stood here before was a dashboard: four stat tiles, two "recent"
 // lists and a 190-line outreach panel, all of it equally weighted and none of
 // it answering the only question somebody opening the app at seven in the
-// morning has, which is *what needs me*.
+// morning has, which is *what needs me*. (The outreach line that survived that
+// rewrite — "N outreach messages to send" — went with the campaign in 2026-11.)
 //
 // This screen answers that and stops. It is one ranked list. Every line is a
 // count, a plain phrase and a link straight to the thing; the first three rows
@@ -166,7 +167,6 @@ export default async function TodayPage() {
     overdueInvoices,
     draftInvoiceCount,
     newLeadCount,
-    readyTouchCount,
     longCycles,
     harvestToday,
     harvestWeek,
@@ -202,16 +202,8 @@ export default async function TodayPage() {
       select: { id: true, number: true, totalCents: true, client: { select: { name: true } } },
     }),
     prisma.invoice.count({ where: { status: InvoiceStatus.DRAFT } }),
-    prisma.lead.count({ where: { status: 'NEW' } }),
-    isAdmin
-      ? prisma.leadTouch.count({
-          where: {
-            status: 'PLANNED',
-            lead: { status: { notIn: ['WON', 'LOST'] } },
-            OR: [{ scheduledFor: null }, { scheduledFor: { lte: now } }],
-          },
-        })
-      : Promise.resolve(0),
+    // Archived leads are campaign residue; they never count as somebody waiting.
+    prisma.lead.count({ where: { status: 'NEW', archivedAt: null } }),
     prisma.cartridge.count({
       where: { status: 'IN_USE', firstSeenAt: { lt: cycleCutoff } },
     }),
@@ -289,14 +281,6 @@ export default async function TodayPage() {
         primary: `${o.ref} · ${o.customerName}`,
         meta: centsToEur(o.totalCents),
       })),
-    },
-    {
-      key: 'outreach',
-      count: readyTouchCount,
-      label: `outreach ${plural(readyTouchCount, 'message', 'messages')} to send`,
-      href: '/marketing/today',
-      tone: 'calm',
-      items: [],
     },
     {
       key: 'new-leads',

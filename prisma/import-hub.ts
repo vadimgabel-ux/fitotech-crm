@@ -26,8 +26,8 @@
 //     an unmatched one leaves assigneeId / createdById / authorId null.
 //   • move the upload directory. `stored`, `filename`, `mime` and `size` come
 //     across so the files can be attached later; the bytes stay on the hub.
-//   • touch an outreach task. Everything written here carries a non-null
-//     `source`, which is what keeps it out of the marketing agenda
+//   • write a null `source`. Everything written here carries a non-null
+//     `source`, which is what keeps it in the task list
 //     (src/lib/task-scope.ts).
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -361,7 +361,7 @@ async function main() {
       // The hub's status is mapped onto `done`; it is not stored twice.
       done,
       doneAt: done ? completedAt ?? parseHubTimestamp(t.updated_at) : null,
-      channel: null, // an outreach concept; hub tasks have none
+      channel: null, // an outreach concept; hub tasks never had one
       leadId: null,
       createdById: userFor(t.created_by),
       source: trimToNull(t.source) ?? 'hub',

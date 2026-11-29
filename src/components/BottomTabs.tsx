@@ -6,16 +6,17 @@ import { cn } from '@/lib/cn';
 import { TAB_GROUPS, groupFor, type GroupKey } from '@/lib/nav';
 import { MoreIcon, TAB_ICONS } from './NavIcons';
 
-// The phone's first level: five destinations in the thumb zone.
+// The phone's first level: the thumb zone's destinations.
 //
 // It replaces a hamburger that hid twelve links behind two taps and told you
 // nothing about where you were. A tab bar costs no taps, is always visible,
 // and shows the current group without being opened — which is the whole of the
 // "no structure" complaint, answered in 56 px.
 //
-// Each tab is a fifth of the screen (78 px at 390) and 56 px tall, so every
-// target clears 44 px with room to spare, and the active one is marked three
-// ways: a rule above it, the brand colour, and a semibold label.
+// The tabs share the width evenly (five of them is 78 px each at 390) and are
+// 56 px tall, so every target clears 44 px with room to spare, and the active
+// one is marked three ways: a rule above it, the brand colour, and a semibold
+// label.
 
 type Tab = { key: GroupKey | 'more'; label: string; href: string };
 
@@ -28,8 +29,8 @@ export function BottomTabs() {
   const pathname = usePathname();
   const current = groupFor(pathname);
   const tabKeys = TAB_GROUPS.map((g) => g.key);
-  // Anything that is not one of the five lives behind More — including /more
-  // itself and the groups it leads to.
+  // Anything that is not a tab lives behind More — including /more itself and
+  // the groups it leads to.
   const moreIsCurrent = pathname === '/more' || (current !== null && !tabKeys.includes(current));
 
   return (

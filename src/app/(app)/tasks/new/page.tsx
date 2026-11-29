@@ -12,6 +12,7 @@ export const dynamic = 'force-dynamic';
 // /tasks/new?parent=<id>    — a step under another task
 // /tasks/new?client=<id>    — a task for a client, started from their page
 // /tasks/new?contact=<id>   — the same for a contact
+// /tasks/new?lead=<id>      — the same for a lead
 //
 // The person's id arrives in the URL and is looked up here rather than trusted:
 // an id that names nobody is a 404, not a task quietly filed under nothing.
@@ -19,11 +20,11 @@ export const dynamic = 'force-dynamic';
 export default async function NewTaskPage({
   searchParams,
 }: {
-  searchParams: Promise<{ parent?: string; client?: string; contact?: string }>;
+  searchParams: Promise<{ parent?: string; client?: string; contact?: string; lead?: string }>;
 }) {
-  const { parent, client, contact } = await searchParams;
+  const { parent, client, contact, lead } = await searchParams;
 
-  const [groups, users, parentTask, clientRow, contactRow] = await Promise.all([
+  const [groups, users, parentTask, clientRow, contactRow, leadRow] = await Promise.all([
     prisma.taskGroup.findMany({
       orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
       select: { id: true, name: true },
@@ -43,11 +44,15 @@ export default async function NewTaskPage({
     contact
       ? prisma.contact.findUnique({ where: { id: contact }, select: { id: true, name: true } })
       : null,
+    lead
+      ? prisma.lead.findUnique({ where: { id: lead }, select: { id: true, name: true, venue: true } })
+      : null,
   ]);
 
   if (parent && !parentTask) notFound();
   if (client && !clientRow) notFound();
   if (contact && !contactRow) notFound();
+  if (lead && !leadRow) notFound();
 
   const forPerson: TaskFormFor | undefined = clientRow
     ? {
@@ -63,7 +68,14 @@ export default async function NewTaskPage({
           contactId: contactRow.id,
           backTo: `/contacts/${contactRow.id}`,
         }
-      : undefined;
+      : leadRow
+        ? {
+            name: leadRow.venue || leadRow.name,
+            what: 'the lead',
+            leadId: leadRow.id,
+            backTo: `/leads/${leadRow.id}`,
+          }
+        : undefined;
 
   const backHref = forPerson?.backTo ?? (parentTask ? `/tasks/${parentTask.id}` : '/tasks');
   const backLabel = forPerson

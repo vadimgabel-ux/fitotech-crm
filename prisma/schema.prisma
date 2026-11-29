@@ -399,7 +399,16 @@ model CompanySettings {
 
 // ─────────────────────────────────────────────────────────────────────
 // Leads — sales pipeline for prospects (M60 etc.), fed by the website
-// order/demo forms and by outreach. A Lead can be converted into a Client.
+// order/demo forms and the contacts page. A Lead can be converted into a Client.
+//
+// `archivedAt` is the only way a lead leaves the list. The cold campaign of
+// October 2026 bought 348 names; it did not work, and those 348 made the
+// dozen real enquiries — a hotel that filled in the form, a chef who wrote in
+// — unreadable. Deleting them would have thrown away the record of who was
+// written to, so instead a lead can be set aside: an archived lead is absent
+// from the list, from every count and from every default query, and is
+// reachable only through the list's "Archived" filter. Nothing is destroyed
+// and un-archiving is one tap. See prisma/archive-outreach-leads.ts.
 // ─────────────────────────────────────────────────────────────────────
 model Lead {
   id                  String       @id @default(cuid())
@@ -414,7 +423,7 @@ model Lead {
   source              String?      // e.g. "Website order modal", "M60 Hotels — demo", "Outreach"
   product             String?      // raw data-order context from the site
   status              LeadStatus   @default(NEW)
-  autopilot           Boolean      @default(false)  // if true, cron auto-sends due EMAIL touches
+  archivedAt          DateTime?    // set = set aside; hidden from the list and from every count
   linkedinUrl         String?      // decision-maker's LinkedIn profile (or a people-search URL)
   linkedinAccepted    Boolean      @default(false)  // true once the connection request was accepted
   linkedinAcceptedAt  DateTime?
@@ -436,6 +445,7 @@ model Lead {
   @@index([segment])
   @@index([createdAt])
   @@index([email])
+  @@index([archivedAt])
 }
 
 enum TouchKind {
@@ -459,7 +469,21 @@ enum TouchStatus {
   SKIPPED
 }
 
-// One outreach email (touch) for a Lead — drafted, scheduled, then sent from the dashboard.
+// ─────────────────────────────────────────────────────────────────────
+// CLOSED RECORD — read by nothing, written by nothing (2026-11).
+//
+// One outreach message for a Lead: drafted, scheduled, then sent. The screens
+// that drafted and sent these, the cron that auto-sent them and the inbox
+// poller that stopped them were all deleted when the cold campaign was wound
+// up. The 1 245 rows stay because they say what was actually sent to real
+// people, and on which day — that is a fact about the business, and a dropped
+// table cannot be got back. The model stays in this schema because the rows do;
+// `Lead.touches` and `User.sentTouches` exist only to keep it describable.
+//
+// Nothing in src/ reads either this model or InboundMessage below. If outreach
+// is ever tried again, it comes back from git with its own schema — it does not
+// append to this one.
+// ─────────────────────────────────────────────────────────────────────
 model LeadTouch {
   id           String      @id @default(cuid())
   leadId       String
@@ -481,6 +505,7 @@ model LeadTouch {
   @@index([scheduledFor])
 }
 
+// CLOSED RECORD — read by nothing, written by nothing (2026-11); see LeadTouch above.
 // Every inbound email examined by the process-inbox poller is recorded here by its
 // RFC Message-ID, so a message is acted on exactly once even though the poller re-scans
 // the last few days of INBOX each run (it never marks mail \Seen — Vadim still sees real
@@ -498,34 +523,32 @@ model InboundMessage {
   @@index([leadId])
 }
 
-// A lightweight planner task / reminder. May be tied to a Lead (follow up, call,
-// prep a sample) or standalone (e.g. "pull Horeca Expo exhibitor list in October").
-// Surfaced alongside due LeadTouches in the Marketing agenda + calendar.
+// A task / reminder. May be tied to a client, a lead and any number of
+// contacts, or stand alone ("pull Horeca Expo exhibitor list in October").
 // ─────────────────────────────────────────────────────────────────────
 // Everything below `updatedAt` arrived with the team-hub merge (2026-11),
 // when the hub's `tasks` table was folded into this one. Two constraints
 // shaped it, because this model was already live in Marketing:
 //
 //   • every added field is optional or defaulted, and no field that existed
-//     before changed meaning. An outreach task written by the agenda, the
-//     inbox poller or `leads/actions.ts` still round-trips untouched.
+//     before changed meaning.
 //   • the hub's `status ('open'|'done')` is NOT carried over as a second
 //     column — it maps onto `done`/`doneAt`, which stay the only truth about
 //     whether a task is finished.
 //
-// `source` is what separates the two worlds and it is load-bearing:
-//   null         → an outreach task; it belongs to the Marketing agenda and
-//                  calendar and is the only kind they query (see
-//                  src/lib/task-scope.ts).
-//   non-null     → an office task from the hub side ("hub" when created in
-//                  /tasks, "card" / "migrated-event" for imported rows); it
-//                  belongs to /tasks and never appears in the agenda.
+// `source` separated the two worlds while there were two:
+//   null         → a task written by the outreach agenda or the inbox poller.
+//                  Both are gone, so nothing writes a null `source` any more
+//                  and the rows that have one are campaign residue: they are
+//                  in no list. See src/lib/task-scope.ts.
+//   non-null     → every task the app writes or shows ("hub" when created in
+//                  /tasks, "card" / "migrated-event" for imported rows).
 // ─────────────────────────────────────────────────────────────────────
 model Task {
   id          String    @id @default(cuid())
   title       String
   notes       String?
-  dueAt       DateTime?                  // when to do it — drives agenda/calendar placement (null = no fixed date)
+  dueAt       DateTime?                  // when to do it — drives list placement (null = no fixed date)
   done        Boolean   @default(false)
   doneAt      DateTime?
   channel     String?                    // optional tag/icon: email | linkedin | instagram | whatsapp | call | visit | other

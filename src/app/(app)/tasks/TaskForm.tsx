@@ -38,6 +38,7 @@ export type TaskFormFor = {
   what: string;
   clientId?: string;
   contactId?: string;
+  leadId?: string;
   backTo: string;
 };
 
@@ -79,6 +80,7 @@ export function TaskForm({
           {forPerson.contactId && (
             <input type="hidden" name="contactId" value={forPerson.contactId} />
           )}
+          {forPerson.leadId && <input type="hidden" name="leadId" value={forPerson.leadId} />}
           <input type="hidden" name="backTo" value={forPerson.backTo} />
           <p className="rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-800 max-w-prose">
             For <span className="font-semibold">{forPerson.name}</span>. The task is attached to

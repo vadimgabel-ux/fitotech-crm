@@ -108,9 +108,8 @@ function streetFromOrder(order: { addressLine1: string | null; addressLine2: str
   return s.length ? s : null;
 }
 
-// A dated line in a notes field, in the shape the outreach poller already uses
-// ("[auto 2026-11-28 14:05] …") so the two kinds of automatic note read the
-// same in a lead's history.
+// A dated line in a notes field ("[auto 2026-11-28 14:05] …"), the shape every
+// automatic note in a lead's or a client's history is written in.
 export function autoNote(existing: string | null, line: string, now: Date = new Date()): string {
   const stamp = now.toISOString().slice(0, 16).replace('T', ' ');
   const entry = `[auto ${stamp}] ${line}`;

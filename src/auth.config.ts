@@ -18,7 +18,6 @@ const PROTECTED_PREFIXES = [
   '/harvest',
   '/measurements',
   '/cartridges',
-  '/marketing',
   '/documents',
   '/more',
   '/admin',
