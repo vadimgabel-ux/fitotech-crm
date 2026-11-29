@@ -88,18 +88,28 @@ export function InvoiceBuilder({
   today,
   defaultDueAt,
   initial,
+  defaultClientId,
 }: {
   clients: ClientOption[];
   products: ProductOption[];
   today: string;
   defaultDueAt: string;
   initial?: InvoiceInitial;
+  /** Pre-selected client when the invoice was started from someone's card. */
+  defaultClientId?: string;
 }) {
   const router = useRouter();
   const action = initial ? updateInvoice.bind(null, initial.id) : createInvoice;
   const [error, formAction, pending] = useActionState(action, null);
 
-  const [clientId, setClientId] = useState(initial?.clientId ?? clients[0]?.id ?? '');
+  // Starting from a client's card should not ask who the invoice is for; the
+  // first name in the list is only a fallback for the bare /invoices/new.
+  const [clientId, setClientId] = useState(
+    initial?.clientId ??
+      (defaultClientId && clients.some((c) => c.id === defaultClientId)
+        ? defaultClientId
+        : clients[0]?.id ?? ''),
+  );
   const [issuedAt, setIssuedAt] = useState(initial?.issuedAt ?? today);
   const [dueAt, setDueAt] = useState(initial?.dueAt ?? defaultDueAt);
   const [notes, setNotes] = useState(initial?.notes ?? '');

@@ -7,7 +7,12 @@ import { luxDateInputValue } from '@/lib/date';
 
 export const dynamic = 'force-dynamic';
 
-export default async function NewInvoicePage() {
+export default async function NewInvoicePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ client?: string }>;
+}) {
+  const { client: clientParam } = await searchParams;
   const [clients, products, company] = await Promise.all([
     prisma.client.findMany({
       where: { active: true },
@@ -44,6 +49,7 @@ export default async function NewInvoicePage() {
             products={products.map((p) => ({ ...p, defaultVatRate: p.defaultVatRate.toString() }))}
             today={today}
             defaultDueAt={defaultDueAt}
+            defaultClientId={clientParam}
           />
         </CardBody>
       </Card>

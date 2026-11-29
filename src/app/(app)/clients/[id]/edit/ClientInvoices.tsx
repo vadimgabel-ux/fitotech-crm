@@ -37,12 +37,11 @@ export async function ClientInvoices({ clientId }: { clientId: string }) {
     },
   });
 
-  // Plain /invoices/new, with no ?client=. The invoice builder is a client
-  // component that does not read a query parameter, so passing one would
-  // promise a pre-filled client and deliver an empty picker. Pre-filling it
-  // is worth doing, but it is a change to the builder, not to this link.
+  // The client comes along in the query, and the builder pre-selects it.
+  // Starting an invoice from someone's card and then being asked who it is
+  // for was the first thing anyone noticed about this panel.
   const newInvoice = (
-    <Link href="/invoices/new" className="inline-flex">
+    <Link href={`/invoices/new?client=${clientId}`} className="inline-flex">
       <Button variant="secondary" size="md">
         New invoice
       </Button>
