@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { prisma } from '@/lib/prisma';
 import { Card, CardBody } from '@/components/ui/Card';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { usedVocab } from '@/lib/contact-vocab';
 import { ContactForm } from '../../ContactForm';
 
 export const dynamic = 'force-dynamic';
@@ -28,6 +29,7 @@ export default async function EditContactPage({ params }: { params: Promise<{ id
     },
   });
   if (!contact) notFound();
+  const { roles, sources } = await usedVocab();
 
   return (
     <div className="max-w-md mx-auto">
@@ -40,7 +42,7 @@ export default async function EditContactPage({ params }: { params: Promise<{ id
       <PageHeader title="Edit contact" />
       <Card>
         <CardBody>
-          <ContactForm initial={contact} />
+          <ContactForm initial={contact} roles={roles} sources={sources} />
         </CardBody>
       </Card>
     </div>

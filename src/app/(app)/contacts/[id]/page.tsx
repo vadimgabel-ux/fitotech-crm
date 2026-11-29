@@ -10,7 +10,8 @@ import { fmtDateTimeLux } from '@/lib/date';
 import { storedFileState } from '@/lib/uploads';
 import { contactRoleLabel, contactSourceLong } from '@/lib/office';
 import { ConsentNote } from '../ConsentNote';
-import { deleteContact } from '../actions';
+import { deleteContact, recordWritePermission } from '../actions';
+import { mayWriteTo } from '@/lib/office';
 import { TaskRow, TASK_ROW_SELECT, isOverdue, type TaskRowData } from '../../tasks/TaskRow';
 
 export const dynamic = 'force-dynamic';
@@ -94,6 +95,50 @@ export default async function ContactDetailPage({ params }: { params: Promise<{ 
           the details is how a mail goes to somebody who never agreed to one. */}
       <div className="mb-5">
         <ConsentNote notice={contact.notice} mailed={contact.mailed} />
+        <form action={recordWritePermission} className="mt-3">
+          <input type="hidden" name="id" value={contact.id} />
+          <input
+            type="hidden"
+            name="intent"
+            value={mayWriteTo(contact.notice) ? 'withdraw' : 'grant'}
+          />
+          {mayWriteTo(contact.notice) ? (
+            <ConfirmSubmitButton
+              variant="secondary"
+              title="Record that permission is withdrawn?"
+              consequence={
+                <>
+                  A line saying <span className="font-semibold">{contact.name}</span> withdrew
+                  permission to be written to is added to the note, with today’s date and your
+                  name. The earlier lines stay. After this, do not write to them.
+                </>
+              }
+              confirmLabel="Record withdrawal"
+              confirmVariant="danger"
+              pendingLabel="Recording…"
+            >
+              Record that they withdrew permission
+            </ConfirmSubmitButton>
+          ) : (
+            <ConfirmSubmitButton
+              variant="secondary"
+              title="Record that they agreed to be written to?"
+              consequence={
+                <>
+                  Only do this if <span className="font-semibold">{contact.name}</span> has said, in
+                  person, by phone or in writing, that you may e-mail them. A line saying so is
+                  added to the note, with today’s date and your name, and the list will show{' '}
+                  <span className="font-semibold">May write</span>.
+                </>
+              }
+              confirmLabel="Record permission"
+              confirmVariant="primary"
+              pendingLabel="Recording…"
+            >
+              Record that they agreed to be written to
+            </ConfirmSubmitButton>
+          )}
+        </form>
       </div>
 
       <Card className="mb-5">

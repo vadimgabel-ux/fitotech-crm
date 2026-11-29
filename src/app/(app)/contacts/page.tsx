@@ -6,8 +6,17 @@ import { Button } from '@/components/ui/Button';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { MobilePrimaryAction } from '@/components/MobilePrimaryAction';
 import { fmtDateShortLux } from '@/lib/date';
-import { contactRoleLabel, contactSourceShort } from '@/lib/office';
+import {
+  CONTACT_ROLES,
+  CONTACT_SOURCES,
+  contactRoleLabel,
+  contactSourceShort,
+  consentState,
+} from '@/lib/office';
+import { VOCAB_NONE, normaliseVocab } from '@/lib/contact-fields';
 import { ConsentBadge } from './ConsentNote';
+import { FilterBar } from './FilterBar';
+import { InlineField } from './InlineField';
 
 export const dynamic = 'force-dynamic';
 
@@ -38,75 +47,154 @@ function orderFor(sort: SortKey, dir: 'asc' | 'desc'): Prisma.ContactOrderByWith
 }
 
 
+type View = { q: string; role: string; source: string; consent: '' | 'yes' | 'limited' | 'none' | 'no'; sort: SortKey; dir: 'asc' | 'desc' };
+
+/** The address for a view, with only the parameters that are set. */
+function hrefFor(v: View, over: Partial<View> = {}) {
+  const m = { ...v, ...over };
+  const params = new URLSearchParams();
+  if (m.q) params.set('q', m.q);
+  if (m.role) params.set('role', m.role);
+  if (m.source) params.set('source', m.source);
+  if (m.consent) params.set('consent', m.consent);
+  params.set('sort', m.sort);
+  params.set('dir', m.dir);
+  return `/contacts?${params.toString()}`;
+}
+
+const defaultDir = (col: SortKey) => Object.values(SORTS[col].orderBy)[0] as 'asc' | 'desc';
+
 /** A header that sorts. The arrow shows the direction actually in force. */
 function SortTh({
   col,
   label,
-  align,
-  q,
-  sort,
-  dir,
+  view,
+  className = '',
 }: {
   col: SortKey;
   label: string;
-  align?: 'right';
-  q: string;
-  sort: SortKey;
-  dir: 'asc' | 'desc';
+  view: View;
+  className?: string;
 }) {
-  const active = sort === col;
-  const nextDir = active ? (dir === 'asc' ? 'desc' : 'asc') : Object.values(SORTS[col].orderBy)[0];
-  const params = new URLSearchParams();
-  if (q) params.set('q', q);
-  params.set('sort', col);
-  params.set('dir', String(nextDir));
+  const active = view.sort === col;
+  const nextDir = active ? (view.dir === 'asc' ? 'desc' : 'asc') : defaultDir(col);
   return (
     <th
       scope="col"
-      className={`px-4 py-2 font-medium ${align === 'right' ? 'text-right' : ''}`}
-      aria-sort={active ? (dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+      className={`px-2 py-1 font-medium ${className}`}
+      aria-sort={active ? (view.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
     >
       <Link
-        href={`/contacts?${params.toString()}`}
+        href={hrefFor(view, { sort: col, dir: nextDir })}
         className={`inline-flex min-h-11 items-center gap-1 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
           active ? 'text-neutral-900' : 'hover:text-neutral-900'
         }`}
       >
         {label}
         <span aria-hidden="true" className={active ? '' : 'opacity-0'}>
-          {dir === 'asc' ? '\u2191' : '\u2193'}
+          {view.dir === 'asc' ? '\u2191' : '\u2193'}
         </span>
       </Link>
     </th>
   );
 }
 
+function Th({ children, className = '' }: { children: React.ReactNode; className?: string }) {
+  return (
+    <th scope="col" className={`px-2 py-3 font-medium ${className}`}>
+      {children}
+    </th>
+  );
+}
+
+/** Role and source as filter/edit choices, the database's values first. */
+async function vocabulary() {
+  const [roles, sources] = await Promise.all([
+    prisma.contact.groupBy({ by: ['role'], _count: { _all: true } }),
+    prisma.contact.groupBy({ by: ['source'], _count: { _all: true } }),
+  ]);
+  const inDb = (rows: { role?: string | null; source?: string | null }[], k: 'role' | 'source') =>
+    rows.map((r) => r[k]).filter((v): v is string => !!v);
+  const byLabel = (label: (k: string) => string | null) => (a: string, b: string) =>
+    (label(a) ?? a).localeCompare(label(b) ?? b, 'en');
+  const roleLabel = (k: string) => contactRoleLabel(k) ?? k;
+  const srcLabel = (k: string) => contactSourceShort(k);
+
+  const roleKeys = inDb(roles, 'role').sort(byLabel(roleLabel));
+  const sourceKeys = inDb(sources, 'source').sort(byLabel(srcLabel));
+  // What can be picked when editing: what is in use, plus what the form has
+  // always offered, so a role nobody has used yet is still one tap away.
+  const roleEdit = [...new Set([...roleKeys, ...CONTACT_ROLES])].sort(byLabel(roleLabel));
+  const sourceEdit = [...new Set([...sourceKeys, ...CONTACT_SOURCES])].sort(byLabel(srcLabel));
+  return {
+    roleFilter: roleKeys.map((k) => ({ value: k, label: roleLabel(k) })),
+    sourceFilter: sourceKeys.map((k) => ({ value: k, label: srcLabel(k) })),
+    roleEdit: roleEdit.map((k) => ({ value: k, label: roleLabel(k) })),
+    sourceEdit: sourceEdit.map((k) => ({ value: k, label: srcLabel(k) })),
+    hasNoRole: roles.some((r) => !r.role),
+    hasNoSource: sources.some((r) => !r.source),
+  };
+}
+
 export default async function ContactsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; sort?: string; dir?: string }>;
+  searchParams: Promise<{
+    q?: string;
+    sort?: string;
+    dir?: string;
+    role?: string;
+    source?: string;
+    consent?: string;
+  }>;
 }) {
   const sp = await searchParams;
   const q = (sp.q ?? '').trim();
   const sort: SortKey = (sp.sort && sp.sort in SORTS ? sp.sort : 'added') as SortKey;
   const dir: 'asc' | 'desc' =
-    sp.dir === 'asc' || sp.dir === 'desc'
-      ? sp.dir
-      : (Object.values(SORTS[sort].orderBy)[0] as 'asc' | 'desc');
+    sp.dir === 'asc' || sp.dir === 'desc' ? sp.dir : defaultDir(sort);
+  // Role and source arrive as the stored key; "-" means "not recorded".
+  const role = sp.role === VOCAB_NONE ? VOCAB_NONE : (normaliseVocab(sp.role) ?? '');
+  const source = sp.source === VOCAB_NONE ? VOCAB_NONE : (normaliseVocab(sp.source) ?? '');
+  // yes = may write, limited = one automatic mail only, none = no consent.
+  // "no" is the older two-state spelling: everybody who may not be written to.
+  const consent =
+    sp.consent === 'yes' || sp.consent === 'limited' || sp.consent === 'none' || sp.consent === 'no'
+      ? sp.consent
+      : '';
+  const view: View = { q, role, source, consent, sort, dir };
+  const filtered = !!(q || role || source || consent);
 
   // Name, company, e-mail — the three things somebody has in hand when they
   // are trying to find a person again a week after an expo.
-  const where: Prisma.ContactWhereInput = q
-    ? {
-        OR: [
-          { name: { contains: q, mode: 'insensitive' } },
-          { company: { contains: q, mode: 'insensitive' } },
-          { email: { contains: q, mode: 'insensitive' } },
-        ],
-      }
-    : {};
+  const and: Prisma.ContactWhereInput[] = [];
+  if (q) {
+    and.push({
+      OR: [
+        { name: { contains: q, mode: 'insensitive' } },
+        { company: { contains: q, mode: 'insensitive' } },
+        { email: { contains: q, mode: 'insensitive' } },
+      ],
+    });
+  }
+  if (role) and.push({ role: role === VOCAB_NONE ? null : { equals: role, mode: 'insensitive' } });
+  if (source)
+    and.push({ source: source === VOCAB_NONE ? null : { equals: source, mode: 'insensitive' } });
+  if (consent) {
+    // Permission lives in a sentence, read in code (readConsent), not in a
+    // column, so it cannot be a WHERE clause: read id and sentence for
+    // everybody the other filters leave, then keep the ids that answer yes/no.
+    const rows = await prisma.contact.findMany({
+      where: { AND: and },
+      select: { id: true, notice: true },
+    });
+    const keep = (st: ReturnType<typeof consentState>) =>
+      consent === 'no' ? st !== 'granted' : st === { yes: 'granted', limited: 'limited', none: 'none' }[consent];
+    and.push({ id: { in: rows.filter((r) => keep(consentState(r.notice))).map((r) => r.id) } });
+  }
+  const where: Prisma.ContactWhereInput = and.length ? { AND: and } : {};
 
-  const [contacts, matching, total] = await Promise.all([
+  const [contacts, matching, total, vocab] = await Promise.all([
     prisma.contact.findMany({
       where,
       orderBy: orderFor(sort, dir),
@@ -126,10 +214,45 @@ export default async function ContactsPage({
     }),
     prisma.contact.count({ where }),
     prisma.contact.count(),
+    vocabulary(),
   ]);
 
-  const subtitle = q
-    ? `${matching} match${matching === 1 ? '' : 'es'} for “${q}” · ${total} in all`
+  // The filter lists carry the active value even when nobody has it any more
+  // (a link sent last week), so the box never shows "All" over a filtered list.
+  const withActive = (opts: { value: string; label: string }[], v: string, label: string) =>
+    v && v !== VOCAB_NONE && !opts.some((o) => o.value === v) ? [...opts, { value: v, label }] : opts;
+  const roleOptions = [
+    ...withActive(vocab.roleFilter, role, contactRoleLabel(role) ?? role),
+    ...(vocab.hasNoRole ? [{ value: VOCAB_NONE, label: 'Not recorded' }] : []),
+  ];
+  const sourceOptions = [
+    ...withActive(vocab.sourceFilter, source, contactSourceShort(source)),
+    ...(vocab.hasNoSource ? [{ value: VOCAB_NONE, label: 'Not recorded' }] : []),
+  ];
+
+  const chips: { label: string; href: string }[] = [];
+  if (q) chips.push({ label: `Search: “${q}”`, href: hrefFor(view, { q: '' }) });
+  if (role)
+    chips.push({
+      label: `Role: ${role === VOCAB_NONE ? 'not recorded' : contactRoleLabel(role)}`,
+      href: hrefFor(view, { role: '' }),
+    });
+  if (source)
+    chips.push({
+      label: `From: ${source === VOCAB_NONE ? 'not recorded' : contactSourceShort(source)}`,
+      href: hrefFor(view, { source: '' }),
+    });
+  if (consent)
+    chips.push({
+      label: `Permission: ${
+        { yes: 'may write', limited: 'one automatic mail only', none: 'no e-mail consent', no: 'may not write' }[consent]
+      }`,
+      href: hrefFor(view, { consent: '' }),
+    });
+
+  const countText = `${matching} ${matching === 1 ? 'person matches' : 'people match'}`;
+  const subtitle = filtered
+    ? `${countText} · ${total} in all`
     : matching > contacts.length
       ? `${contacts.length} shown · ${total} in all`
       : `${total} ${total === 1 ? 'person' : 'people'}`;
@@ -146,37 +269,56 @@ export default async function ContactsPage({
         }
       />
 
-      {/* A plain GET form, so search works before JS and from the keyboard. */}
-      <form className="mb-5 flex gap-2" role="search">
-        <label htmlFor="contact-q" className="sr-only">
-          Search contacts by name, company or e-mail
-        </label>
-        <input
-          id="contact-q"
-          type="search"
-          name="q"
-          defaultValue={q}
-          placeholder="Search name, company or e-mail"
-          autoCapitalize="none"
-          spellCheck={false}
-          className="flex-1 min-w-0 h-11 px-3 rounded-lg border border-neutral-300 bg-white text-[15px] placeholder:text-neutral-500 focus:outline-none focus:border-brand-500 focus-visible:ring-2 focus-visible:ring-brand-500"
-        />
-        <button
-          type="submit"
-          className="h-11 shrink-0 px-5 rounded-lg border border-neutral-300 bg-white text-[15px] font-medium text-neutral-700 hover:border-brand-400 hover:text-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
-        >
-          Search
-        </button>
-      </form>
+      <FilterBar
+        key={`${q}|${role}|${source}|${consent}`}
+        q={q}
+        role={role}
+        source={source}
+        consent={consent}
+        sort={sort}
+        dir={dir}
+        roleOptions={roleOptions}
+        sourceOptions={sourceOptions}
+      />
+
+      {/* Which filters are on, how many people they leave, and one tap to undo. */}
+      <div className={filtered ? 'mb-5 flex flex-wrap items-center gap-2' : 'mb-2'} aria-live="polite">
+        {filtered && (
+          <>
+            <p className="text-sm font-medium text-neutral-800 tabular-nums">{countText}</p>
+            {chips.map((c) => (
+              <Link
+                key={c.label}
+                href={c.href}
+                aria-label={`Remove filter ${c.label}`}
+                className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-full border border-brand-200 bg-brand-50 pl-3 pr-3 text-sm font-medium text-brand-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+              >
+                <span className="truncate">{c.label}</span>
+                <span aria-hidden="true" className="text-base leading-none">
+                  ×
+                </span>
+              </Link>
+            ))}
+            <Link
+              href={`/contacts?sort=${sort}&dir=${dir}`}
+              className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-medium text-brand-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+            >
+              Clear all
+            </Link>
+          </>
+        )}
+      </div>
 
       {contacts.length === 0 ? (
         <Card className="p-8 sm:p-10 text-center">
-          {q ? (
+          {filtered ? (
             <>
-              <p className="font-medium text-neutral-800">Nobody matches “{q}”</p>
+              <p className="font-medium text-neutral-800">Nobody matches these filters</p>
               <p className="mt-1 text-sm text-neutral-500 max-w-md mx-auto">
-                The search looks at the name, the company and the e-mail address. Try part of one of
-                those.
+                {q
+                  ? 'The search looks at the name, the company and the e-mail address. '
+                  : ''}
+                Remove a filter above, or clear them all to see everybody.
               </p>
               <Link href="/contacts" className="mt-4 inline-block">
                 <Button variant="secondary" size="lg">
@@ -199,67 +341,101 @@ export default async function ContactsPage({
         </Card>
       ) : (
         <Card className="overflow-hidden">
-          {/* Desktop: a table. */}
+          {/* Desktop: a table. Fixed layout, so a long e-mail is cut with an
+              ellipsis in its own column instead of pushing the others around.
+              Phone, source and date appear from lg; the badge never wraps. */}
           <div className="hidden md:block">
-            <table className="w-full text-sm">
+            <table className="w-full table-fixed text-sm">
               <caption className="sr-only">
-                Contacts, sorted by {SORTS[sort].label.toLowerCase()}, {dir === 'asc' ? 'ascending' : 'descending'}
+                Contacts, sorted by {SORTS[sort].label.toLowerCase()},{' '}
+                {dir === 'asc' ? 'ascending' : 'descending'}. Name, company, role, source, e-mail
+                and phone can be edited in place.
               </caption>
               <thead className="bg-neutral-50 text-left text-neutral-600">
                 <tr>
-                  <SortTh col="name" label="Name" q={q} sort={sort} dir={dir} />
-                  <SortTh col="role" label="Role" q={q} sort={sort} dir={dir} />
-                  <SortTh col="company" label="Company" q={q} sort={sort} dir={dir} />
-                  <th scope="col" className="px-4 py-2 font-medium">
-                    Contact
+                  <SortTh col="name" label="Name" view={view} className="w-[22%] lg:w-[14%]" />
+                  <SortTh col="role" label="Role" view={view} className="w-[14%] lg:w-[11%]" />
+                  <SortTh col="company" label="Company" view={view} className="w-[19%] lg:w-[12%]" />
+                  <Th className="w-[25%] lg:w-[15%]">E-mail</Th>
+                  <Th className="hidden w-[11.5%] lg:table-cell">Phone</Th>
+                  <Th className="w-[20%] lg:w-[12.5%]">May write?</Th>
+                  <Th className="hidden w-[11.5%] lg:table-cell">From</Th>
+                  <SortTh col="added" label="Added" view={view} className="hidden w-[6%] lg:table-cell" />
+                  <th scope="col" className="w-12 px-1 py-3">
+                    <span className="sr-only">Open</span>
                   </th>
-                  <th scope="col" className="px-4 py-2 font-medium">
-                    Mailing
-                  </th>
-                  <th scope="col" className="px-4 py-2 font-medium">
-                    From
-                  </th>
-                  <SortTh col="added" label="Added" align="right" q={q} sort={sort} dir={dir} />
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-100">
                 {contacts.map((c) => (
-                  <tr key={c.id} className="hover:bg-neutral-50 focus-within:bg-neutral-50">
-                    <td className="px-4 py-2.5">
-                      <Link
-                        href={`/contacts/${c.id}`}
-                        className="block rounded font-medium text-neutral-900 hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
-                      >
-                        {c.name}
-                      </Link>
+                  <tr key={c.id} className="align-top hover:bg-neutral-50 focus-within:bg-neutral-50">
+                    <td className="px-2 py-1.5">
+                      <InlineField id={c.id} field="name" value={c.name} label="Name" />
                     </td>
-                    <td className="px-4 py-2.5">
-                      <span className="inline-flex items-center rounded-full bg-neutral-100 px-2 py-0.5 text-xs font-medium text-neutral-700">
-                        {contactRoleLabel(c.role)}
+                    <td className="px-2 py-1.5">
+                      <InlineField
+                        id={c.id}
+                        field="role"
+                        value={c.role}
+                        label="Role"
+                        options={vocab.roleEdit}
+                        newLabel="New role"
+                        labelKind="role"
+                      />
+                    </td>
+                    <td className="px-2 py-1.5">
+                      <InlineField id={c.id} field="company" value={c.company} label="Company" />
+                    </td>
+                    <td className="px-2 py-1.5">
+                      <InlineField
+                        id={c.id}
+                        field="email"
+                        value={c.email}
+                        label="E-mail"
+                        type="email"
+                        inputMode="email"
+                        autoComplete="off"
+                      />
+                    </td>
+                    <td className="hidden px-2 py-1.5 lg:table-cell">
+                      <InlineField
+                        id={c.id}
+                        field="phone"
+                        value={c.phone}
+                        label="Phone"
+                        type="tel"
+                        inputMode="tel"
+                        autoComplete="off"
+                      />
+                    </td>
+                    <td className="px-2 py-1.5">
+                      <span className="flex min-h-11 items-center">
+                        <ConsentBadge notice={c.notice} />
                       </span>
                     </td>
-                    <td className="px-4 py-2.5 text-neutral-700">{c.company || '—'}</td>
-                    <td className="px-4 py-2.5 text-neutral-700">
-                      <span className="block break-all">{c.email ?? '—'}</span>
-                      {c.phone && (
-                        <span className="block text-xs text-neutral-500 tabular-nums">
-                          {c.phone}
-                        </span>
-                      )}
+                    <td className="hidden px-2 py-1.5 lg:table-cell">
+                      <InlineField
+                        id={c.id}
+                        field="source"
+                        value={c.source}
+                        label="From"
+                        options={vocab.sourceEdit}
+                        newLabel="New source"
+                        labelKind="source"
+                      />
                     </td>
-                    <td className="px-4 py-2.5">
-                      <ConsentBadge notice={c.notice} />
+                    <td className="hidden px-2 py-1.5 text-neutral-500 tabular-nums whitespace-nowrap lg:table-cell">
+                      <span className="flex min-h-11 items-center">{fmtDateShortLux(c.createdAt)}</span>
                     </td>
-                    <td className="px-4 py-2.5 text-neutral-600">
-                      {contactSourceShort(c.source)}
-                      {c._count.tasks > 0 && (
-                        <span className="block text-xs text-neutral-500 tabular-nums">
-                          {c._count.tasks} task{c._count.tasks === 1 ? '' : 's'}
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-4 py-2.5 text-right text-neutral-500 tabular-nums whitespace-nowrap">
-                      {fmtDateShortLux(c.createdAt)}
+                    <td className="px-2 py-1.5">
+                      <Link
+                        href={`/contacts/${c.id}`}
+                        aria-label={`Open ${c.name}${c._count.tasks ? `, ${c._count.tasks} task${c._count.tasks === 1 ? '' : 's'}` : ''}`}
+                        title={c._count.tasks ? `${c._count.tasks} task${c._count.tasks === 1 ? '' : 's'}` : 'Open'}
+                        className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-brand-700 hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                      >
+                        <span aria-hidden="true">→</span>
+                      </Link>
                     </td>
                   </tr>
                 ))}
@@ -272,19 +448,11 @@ export default async function ContactsPage({
             <span className="text-xs text-neutral-500">Sort</span>
             {(Object.keys(SORTS) as SortKey[]).map((key) => {
               const active = sort === key;
-              const nextDir = active
-                ? dir === 'asc'
-                  ? 'desc'
-                  : 'asc'
-                : Object.values(SORTS[key].orderBy)[0];
-              const params = new URLSearchParams();
-              if (q) params.set('q', q);
-              params.set('sort', key);
-              params.set('dir', String(nextDir));
+              const nextDir = active ? (dir === 'asc' ? 'desc' : 'asc') : defaultDir(key);
               return (
                 <Link
                   key={key}
-                  href={`/contacts?${params.toString()}`}
+                  href={hrefFor(view, { sort: key, dir: nextDir })}
                   aria-current={active ? 'true' : undefined}
                   className={`inline-flex min-h-11 items-center rounded-full border px-3 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
                     active
@@ -304,7 +472,7 @@ export default async function ContactsPage({
               <li key={c.id}>
                 <Link
                   href={`/contacts/${c.id}`}
-                  className="block p-4 min-h-11 active:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-500"
+                  className="block p-4 pb-2 min-h-11 active:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-500"
                 >
                   <div className="flex items-baseline justify-between gap-3">
                     <span className="min-w-0 font-medium text-neutral-900 break-words">
@@ -314,21 +482,75 @@ export default async function ContactsPage({
                   </div>
                   <div className="mt-1.5 flex flex-wrap items-center gap-2">
                     <span className="inline-flex items-center rounded-full bg-neutral-100 px-2 py-0.5 text-xs font-medium text-neutral-700">
-                      {contactRoleLabel(c.role)}
+                      {contactRoleLabel(c.role) ?? 'No role'}
                     </span>
                     <span className="min-w-0 text-xs text-neutral-500 break-words">
                       {[c.company, contactSourceShort(c.source)].filter(Boolean).join(' · ')}
                     </span>
                   </div>
                 </Link>
+                {/* Editing is a labelled form-like block, not a 30 px box
+                    wedged beside text (§5, rule 6). */}
+                <details className="group px-4 pb-3">
+                  <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between rounded-lg border border-neutral-200 px-3 text-sm font-medium text-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 [&::-webkit-details-marker]:hidden">
+                    <span>Edit details</span>
+                    <span aria-hidden="true" className="text-neutral-500 group-open:rotate-180">
+                      ▾
+                    </span>
+                  </summary>
+                  <div className="mt-3 space-y-3">
+                    <InlineField id={c.id} field="name" value={c.name} label="Name" stacked />
+                    <InlineField id={c.id} field="company" value={c.company} label="Company" stacked />
+                    <InlineField
+                      id={c.id}
+                      field="role"
+                      value={c.role}
+                      label="Role"
+                      options={vocab.roleEdit}
+                      newLabel="New role"
+                        labelKind="role"
+                      stacked
+                    />
+                    <InlineField
+                      id={c.id}
+                      field="source"
+                      value={c.source}
+                      label="From"
+                      options={vocab.sourceEdit}
+                      newLabel="New source"
+                      labelKind="source"
+                      stacked
+                    />
+                    <InlineField
+                      id={c.id}
+                      field="email"
+                      value={c.email}
+                      label="E-mail"
+                      type="email"
+                      inputMode="email"
+                      autoComplete="off"
+                      stacked
+                    />
+                    <InlineField
+                      id={c.id}
+                      field="phone"
+                      value={c.phone}
+                      label="Phone"
+                      type="tel"
+                      inputMode="tel"
+                      autoComplete="off"
+                      stacked
+                    />
+                  </div>
+                </details>
               </li>
             ))}
           </ul>
 
           {matching > contacts.length && (
             <p className="border-t border-neutral-100 px-4 py-3 text-xs text-neutral-500">
-              The {contacts.length} most recently added are shown, of {matching}. Search by name,
-              company or e-mail to reach the rest.
+              The first {contacts.length} are shown, of {matching}. Narrow the list with a filter or
+              a search to reach the rest.
             </p>
           )}
         </Card>

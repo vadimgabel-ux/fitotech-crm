@@ -1,11 +1,13 @@
 import Link from 'next/link';
 import { Card, CardBody } from '@/components/ui/Card';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { usedVocab } from '@/lib/contact-vocab';
 import { ContactForm } from '../ContactForm';
 
 export const dynamic = 'force-dynamic';
 
-export default function NewContactPage() {
+export default async function NewContactPage() {
+  const { roles, sources } = await usedVocab();
   return (
     <div className="max-w-md mx-auto">
       <Link
@@ -17,7 +19,7 @@ export default function NewContactPage() {
       <PageHeader title="New contact" subtitle="Somebody met at a stand, or handed over a card." />
       <Card>
         <CardBody>
-          <ContactForm />
+          <ContactForm roles={roles} sources={sources} />
         </CardBody>
       </Card>
     </div>

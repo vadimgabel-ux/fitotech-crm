@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/Input';
 import { Label } from '@/components/ui/Label';
 import { Select } from '@/components/ui/Select';
 import { Textarea } from '@/components/ui/Textarea';
-import { CONTACT_ROLES, contactRoleLabel } from '@/lib/office';
+import { CONTACT_ROLES, contactRoleLabel, contactSourceShort } from '@/lib/office';
 import { createContact, updateContact } from './actions';
 
 export type ContactInitial = {
@@ -39,7 +39,21 @@ const SOURCES = [
   { value: 'manual', label: 'Typed in by hand' },
 ];
 
-export function ContactForm({ initial }: { initial?: ContactInitial }) {
+export function ContactForm({
+  initial,
+  roles = [],
+  sources = [],
+}: {
+  initial?: ContactInitial;
+  /** Keys in use in the database; the form adds them to what it always offered. */
+  roles?: string[];
+  sources?: string[];
+}) {
+  const roleKeys = [...new Set<string>([...CONTACT_ROLES, ...roles, ...(initial?.role ? [initial.role] : [])])];
+  const sourceOptions = [...SOURCES];
+  for (const k of [...sources, ...(initial?.source ? [initial.source] : [])]) {
+    if (!sourceOptions.some((o) => o.value === k)) sourceOptions.push({ value: k, label: contactSourceShort(k) });
+  }
   const router = useRouter();
   const action = initial ? updateContact.bind(null, initial.id) : createContact;
   const [error, formAction, pending] = useActionState(action, null);
@@ -74,7 +88,7 @@ export function ContactForm({ initial }: { initial?: ContactInitial }) {
           <Label htmlFor="role">What they do</Label>
           <Select id="role" name="role" defaultValue={initial?.role ?? ''}>
             <option value="">Not recorded</option>
-            {CONTACT_ROLES.map((r) => (
+            {roleKeys.map((r) => (
               <option key={r} value={r}>
                 {contactRoleLabel(r)}
               </option>
@@ -141,7 +155,7 @@ export function ContactForm({ initial }: { initial?: ContactInitial }) {
         <div>
           <Label htmlFor="source">How we got them</Label>
           <Select id="source" name="source" defaultValue={initial?.source ?? 'manual'}>
-            {SOURCES.map((s) => (
+            {sourceOptions.map((s) => (
               <option key={s.value} value={s.value}>
                 {s.label}
               </option>
