@@ -5,7 +5,6 @@ import { z } from 'zod';
 import { requireUser } from '@/lib/session';
 import { CARD_LANGS, CARD_ROLES, type CardRole } from '@/lib/card-scan';
 import {
-  PAPER_CARD_NOTICE,
   findByEmail,
   saveScannedCard,
   type Duplicate,
@@ -127,7 +126,7 @@ export async function saveScannedContact(
       note: v.note ?? '',
       lang,
       // An empty consent box is not "no record": a paper card is a paper card.
-      notice: v.notice || PAPER_CARD_NOTICE,
+      notice: v.notice || '',
       eventTag: v.eventTag ?? '',
       owner: (user.name || user.email || null) as string | null,
       userId: (user as { id?: string }).id ?? null,

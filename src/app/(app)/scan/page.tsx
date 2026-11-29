@@ -1,7 +1,7 @@
 import { PageHeader } from '@/components/ui/PageHeader';
 import { requireUser } from '@/lib/session';
 import { MAX_CARD_BYTES, cardScanAvailable } from '@/lib/card-scan';
-import { PAPER_CARD_NOTICE, followUpDue } from '@/lib/card-contacts';
+import { followUpDue } from '@/lib/card-contacts';
 import { cardPhotoStorageReady } from '@/lib/card-photo';
 import { fmtDate } from '@/lib/date';
 import { CardScanner } from './CardScanner';
@@ -31,7 +31,6 @@ export default async function ScanPage() {
         available={cardScanAvailable()}
         maxBytes={MAX_CARD_BYTES}
         followUpDueLabel={fmtDate(followUpDue())}
-        defaultNotice={PAPER_CARD_NOTICE}
       />
     </div>
   );

@@ -13,7 +13,7 @@ import { cn } from '@/lib/cn';
 import { fmtDateLux, fmtDateTimeLux } from '@/lib/date';
 import { fmtFileSize } from '@/lib/bytes';
 import { storedFileStates } from '@/lib/uploads';
-import { readConsent, CONSENT_META, taskSourceLabel, taskPriorityLabel } from '@/lib/office';
+import { taskSourceLabel, taskPriorityLabel } from '@/lib/office';
 import { OFFICE_TASK_WHERE } from '@/lib/task-scope';
 import {
   addOfficeTaskComment,
@@ -261,13 +261,11 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
           {task.contacts.length === 0 ? (
             <p className="text-sm text-neutral-600 max-w-prose">
               No contact is linked yet. Link the person this task is about and their e-mail, phone
-              and consent note are one tap away.
+              and details are one tap away.
             </p>
           ) : (
             <ul className="divide-y divide-neutral-100 -mx-1">
               {task.contacts.map(({ contact }) => {
-                const consent = readConsent(contact.notice);
-                const meta = CONSENT_META[consent];
                 return (
                   <li key={contact.id} className="py-2">
                     <div className="flex items-start gap-2">
@@ -295,7 +293,7 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
                           consequence={
                             <>
                               <span className="font-semibold">{contact.name}</span> is removed from
-                              this task. The contact itself, their details and their consent note
+                              this task. The contact itself and their details
                               are kept — only the link goes.
                             </>
                           }
@@ -307,17 +305,6 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
                         </ConfirmSubmitButton>
                       </form>
                     </div>
-                    {/* Consent travels with the person, wherever they appear. */}
-                    {contact.notice && (
-                      <p
-                        className={cn(
-                          'mt-1 ml-1 rounded-lg border px-2.5 py-1.5 text-xs max-w-prose',
-                          meta.badge,
-                        )}
-                      >
-                        <span className="font-semibold">{meta.label}</span> — {contact.notice}
-                      </p>
-                    )}
                   </li>
                 );
               })}

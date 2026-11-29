@@ -6,7 +6,6 @@ import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { requireUser } from '@/lib/session';
 import { fmtDateLux } from '@/lib/date';
-import { mayWriteTo, permissionLine, withPermissionLine } from '@/lib/office';
 import {
   EDITABLE_FIELDS,
   checkVocab,
@@ -174,31 +173,4 @@ export async function updateContactField(
 //
 // Records that somebody agreed to be written to, or took it back. There is no
 // column for it: the decision is a stamped line appended to `Contact.notice`
-// (see permissionLine in src/lib/office.ts), which readConsent reads back, so
-// the badge, the list filter and anything that later gates a compose box all
-// agree. The line carries the date (Luxembourg) and who recorded it.
 
-export async function recordWritePermission(formData: FormData) {
-  const user = await requireUser();
-  const id = String(formData.get('id') ?? '');
-  const intent = formData.get('intent') === 'withdraw' ? 'withdraw' : 'grant';
-  if (!id) return;
-
-  const contact = await prisma.contact.findUnique({ where: { id }, select: { notice: true } });
-  if (!contact) return;
-  // Pressing the same button twice (a second tab, a retry) must not stack
-  // identical lines: only record a change.
-  const already = mayWriteTo(contact.notice);
-  if ((intent === 'grant') === already) {
-    revalidateContacts(id);
-    return;
-  }
-
-  const who = user.name || user.email || 'unknown user';
-  const line = permissionLine(intent === 'grant' ? 'granted' : 'withdrawn', fmtDateLux(new Date()), who);
-  await prisma.contact.update({
-    where: { id },
-    data: { notice: withPermissionLine(contact.notice, line) },
-  });
-  revalidateContacts(id);
-}

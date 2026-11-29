@@ -17,7 +17,6 @@ export function FilterBar({
   q,
   role,
   source,
-  consent,
   sort,
   dir,
   roleOptions,
@@ -26,7 +25,6 @@ export function FilterBar({
   q: string;
   role: string;
   source: string;
-  consent: string;
   sort: string;
   dir: string;
   roleOptions: Option[];
@@ -104,18 +102,6 @@ export function FilterBar({
                 {o.label}
               </option>
             ))}
-          </select>
-        </div>
-        <div className="col-span-2 min-w-0 sm:col-span-1">
-          <label htmlFor="f-consent" className="sr-only">
-            Filter by permission to write
-          </label>
-          <select id="f-consent" name="consent" defaultValue={consent} onChange={apply} className={selectCls}>
-            <option value="">Any permission</option>
-            <option value="yes">May write</option>
-            <option value="limited">One automatic mail only</option>
-            <option value="none">No e-mail consent</option>
-            {consent === 'no' && <option value="no">May not write</option>}
           </select>
         </div>
       </div>

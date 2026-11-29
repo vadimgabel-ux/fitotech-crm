@@ -11,15 +11,6 @@ import { prisma } from '@/lib/prisma';
 import { luxWallClockToInstant, luxDatePart } from '@/lib/date';
 import type { CardRole } from '@/lib/card-scan';
 
-/**
- * The consent sentence a paper card carries. A card handed over at a stand is
- * not permission to e-mail anybody — it is a piece of card. The hub recorded
- * exactly this, in Russian; the sentence is the authority on whether this
- * person may be written to (see `readConsent` in src/lib/office.ts, which reads
- * it as "No e-mail consent"), so it is stored in `Contact.notice` in full and
- * shown on the form before it is saved, never applied silently.
- */
-export const PAPER_CARD_NOTICE = 'Paper business card, no consent to e-mail.';
 
 /** How many days after the show the follow-up is due. The hub's default. */
 export const FOLLOW_UP_DAYS = 3;

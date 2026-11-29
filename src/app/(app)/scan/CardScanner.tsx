@@ -111,12 +111,10 @@ export function CardScanner({
   available,
   maxBytes,
   followUpDueLabel,
-  defaultNotice,
 }: {
   available: boolean;
   maxBytes: number;
   followUpDueLabel: string;
-  defaultNotice: string;
 }) {
   const ids = useId();
   const [state, formAction] = useActionState<ScanSaveState, FormData>(saveScannedContact, null);
@@ -646,24 +644,6 @@ export function CardScanner({
               defaultValue={fields.note}
               placeholder="What they grow, cook or sell, and what they asked for."
             />
-          </div>
-
-          {/* Consent, where the e-mail address is and not three fields below it.
-              A paper card is not permission to write to anybody, and that
-              sentence is saved on the contact. */}
-          <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-3 sm:p-4">
-            <Label htmlFor={`${ids}-notice`}>What they agreed to</Label>
-            <Textarea
-              id={`${ids}-notice`}
-              name="notice"
-              rows={2}
-              defaultValue={defaultNotice}
-              aria-describedby={`${ids}-notice-help`}
-            />
-            <p id={`${ids}-notice-help`} className="mt-1.5 text-xs text-amber-900 max-w-prose">
-              Saved with the contact and shown wherever they appear. A card handed over at a stand
-              is not consent to e-mail — change this line only if they actually said otherwise.
-            </p>
           </div>
 
           <label className="flex min-h-11 items-start gap-3 text-[15px] text-neutral-800">

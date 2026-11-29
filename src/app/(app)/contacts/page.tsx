@@ -11,10 +11,8 @@ import {
   CONTACT_SOURCES,
   contactRoleLabel,
   contactSourceShort,
-  consentState,
 } from '@/lib/office';
 import { VOCAB_NONE, normaliseVocab } from '@/lib/contact-fields';
-import { ConsentBadge } from './ConsentNote';
 import { FilterBar } from './FilterBar';
 import { InlineField } from './InlineField';
 
@@ -47,7 +45,7 @@ function orderFor(sort: SortKey, dir: 'asc' | 'desc'): Prisma.ContactOrderByWith
 }
 
 
-type View = { q: string; role: string; source: string; consent: '' | 'yes' | 'limited' | 'none' | 'no'; sort: SortKey; dir: 'asc' | 'desc' };
+type View = { q: string; role: string; source: string; sort: SortKey; dir: 'asc' | 'desc' };
 
 /** The address for a view, with only the parameters that are set. */
 function hrefFor(v: View, over: Partial<View> = {}) {
@@ -56,7 +54,6 @@ function hrefFor(v: View, over: Partial<View> = {}) {
   if (m.q) params.set('q', m.q);
   if (m.role) params.set('role', m.role);
   if (m.source) params.set('source', m.source);
-  if (m.consent) params.set('consent', m.consent);
   params.set('sort', m.sort);
   params.set('dir', m.dir);
   return `/contacts?${params.toString()}`;
@@ -145,7 +142,6 @@ export default async function ContactsPage({
     dir?: string;
     role?: string;
     source?: string;
-    consent?: string;
   }>;
 }) {
   const sp = await searchParams;
@@ -156,14 +152,8 @@ export default async function ContactsPage({
   // Role and source arrive as the stored key; "-" means "not recorded".
   const role = sp.role === VOCAB_NONE ? VOCAB_NONE : (normaliseVocab(sp.role) ?? '');
   const source = sp.source === VOCAB_NONE ? VOCAB_NONE : (normaliseVocab(sp.source) ?? '');
-  // yes = may write, limited = one automatic mail only, none = no consent.
-  // "no" is the older two-state spelling: everybody who may not be written to.
-  const consent =
-    sp.consent === 'yes' || sp.consent === 'limited' || sp.consent === 'none' || sp.consent === 'no'
-      ? sp.consent
-      : '';
-  const view: View = { q, role, source, consent, sort, dir };
-  const filtered = !!(q || role || source || consent);
+  const view: View = { q, role, source, sort, dir };
+  const filtered = !!(q || role || source);
 
   // Name, company, e-mail — the three things somebody has in hand when they
   // are trying to find a person again a week after an expo.
@@ -180,18 +170,6 @@ export default async function ContactsPage({
   if (role) and.push({ role: role === VOCAB_NONE ? null : { equals: role, mode: 'insensitive' } });
   if (source)
     and.push({ source: source === VOCAB_NONE ? null : { equals: source, mode: 'insensitive' } });
-  if (consent) {
-    // Permission lives in a sentence, read in code (readConsent), not in a
-    // column, so it cannot be a WHERE clause: read id and sentence for
-    // everybody the other filters leave, then keep the ids that answer yes/no.
-    const rows = await prisma.contact.findMany({
-      where: { AND: and },
-      select: { id: true, notice: true },
-    });
-    const keep = (st: ReturnType<typeof consentState>) =>
-      consent === 'no' ? st !== 'granted' : st === { yes: 'granted', limited: 'limited', none: 'none' }[consent];
-    and.push({ id: { in: rows.filter((r) => keep(consentState(r.notice))).map((r) => r.id) } });
-  }
   const where: Prisma.ContactWhereInput = and.length ? { AND: and } : {};
 
   const [contacts, matching, total, vocab] = await Promise.all([
@@ -242,14 +220,6 @@ export default async function ContactsPage({
       label: `From: ${source === VOCAB_NONE ? 'not recorded' : contactSourceShort(source)}`,
       href: hrefFor(view, { source: '' }),
     });
-  if (consent)
-    chips.push({
-      label: `Permission: ${
-        { yes: 'may write', limited: 'one automatic mail only', none: 'no e-mail consent', no: 'may not write' }[consent]
-      }`,
-      href: hrefFor(view, { consent: '' }),
-    });
-
   const countText = `${matching} ${matching === 1 ? 'person matches' : 'people match'}`;
   const subtitle = filtered
     ? `${countText} · ${total} in all`
@@ -270,11 +240,10 @@ export default async function ContactsPage({
       />
 
       <FilterBar
-        key={`${q}|${role}|${source}|${consent}`}
+        key={`${q}|${role}|${source}`}
         q={q}
         role={role}
         source={source}
-        consent={consent}
         sort={sort}
         dir={dir}
         roleOptions={roleOptions}
@@ -358,7 +327,6 @@ export default async function ContactsPage({
                   <SortTh col="company" label="Company" view={view} className="w-[19%] lg:w-[12%]" />
                   <Th className="w-[25%] lg:w-[15%]">E-mail</Th>
                   <Th className="hidden w-[11.5%] lg:table-cell">Phone</Th>
-                  <Th className="w-[20%] lg:w-[12.5%]">May write?</Th>
                   <Th className="hidden w-[11.5%] lg:table-cell">From</Th>
                   <SortTh col="added" label="Added" view={view} className="hidden w-[6%] lg:table-cell" />
                   <th scope="col" className="w-12 px-1 py-3">
@@ -407,11 +375,6 @@ export default async function ContactsPage({
                         inputMode="tel"
                         autoComplete="off"
                       />
-                    </td>
-                    <td className="px-2 py-1.5">
-                      <span className="flex min-h-11 items-center">
-                        <ConsentBadge notice={c.notice} />
-                      </span>
                     </td>
                     <td className="hidden px-2 py-1.5 lg:table-cell">
                       <InlineField
@@ -478,7 +441,6 @@ export default async function ContactsPage({
                     <span className="min-w-0 font-medium text-neutral-900 break-words">
                       {c.name}
                     </span>
-                    <ConsentBadge notice={c.notice} />
                   </div>
                   <div className="mt-1.5 flex flex-wrap items-center gap-2">
                     <span className="inline-flex items-center rounded-full bg-neutral-100 px-2 py-0.5 text-xs font-medium text-neutral-700">
