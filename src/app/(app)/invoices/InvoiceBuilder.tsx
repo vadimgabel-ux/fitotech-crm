@@ -148,6 +148,7 @@ export function InvoiceBuilder({
                 unit: p.unit,
                 unitPriceCents: p.defaultPriceCents,
                 vatRate: Number(p.defaultVatRate),
+                priceIncludesVat: p.priceIncludesVat,
               }
             : { ...l, productId: null }
           : l,
@@ -600,6 +601,7 @@ function CatalogPicker({
                         </div>
                         <div className="text-xs text-neutral-500">
                           VAT {Number(p.defaultVatRate).toFixed(0)}%
+                          {p.priceIncludesVat ? ' · price includes VAT' : ''}
                           {isAlready && (
                             <span className="ml-2 text-brand-700">· already on invoice</span>
                           )}
