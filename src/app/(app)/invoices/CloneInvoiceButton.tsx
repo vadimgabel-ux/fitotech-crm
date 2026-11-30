@@ -13,12 +13,12 @@ export function CloneInvoiceButton({ id, number }: { id: string; number: string 
         title={`Duplicate ${number}?`}
         consequence={
           <>
-            A new draft invoice is created with the same client and the same line items as{' '}
+            A new, unpaid invoice dated today is created with the same client and line items as{' '}
             <strong className="font-semibold">{number}</strong>. It takes the next number in the
-            sequence only when you send it.
+            sequence.
           </>
         }
-        confirmLabel="Create the draft"
+        confirmLabel="Create the copy"
         cancelLabel="Not now"
         pendingLabel="Duplicating…"
       >

@@ -1,19 +1,23 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { InvoiceStatus } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { Button } from '@/components/ui/Button';
 import { Card, CardBody } from '@/components/ui/Card';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { centsToEur } from '@/lib/money';
-import { fmtDate } from '@/lib/date';
+import { fmtDate, luxDateInputValue } from '@/lib/date';
 import { StatusBadge } from '../StatusBadge';
-import { StatusAction } from '../StatusActions';
+import {
+  CancelInvoiceButton,
+  NotPaidAfterAllButton,
+  PaidOnForm,
+  RestoreInvoiceButton,
+} from '../StatusActions';
 import { SendEmailButton } from '../SendEmailButton';
 import { DeleteInvoiceButton } from '../DeleteInvoiceButton';
 import { CloneInvoiceButton } from '../CloneInvoiceButton';
 import { PrintButton } from '../PrintButton';
-import { effectiveStatus } from '@/lib/invoice-status';
+import { invoiceState } from '@/lib/invoice-status';
 
 export const dynamic = 'force-dynamic';
 
@@ -36,9 +40,10 @@ export default async function InvoicePage({
   });
   if (!inv) notFound();
 
-  const isDraft = inv.status === InvoiceStatus.DRAFT;
-  const isSent = inv.status === InvoiceStatus.SENT;
-  const isCancelled = inv.status === InvoiceStatus.CANCELLED;
+  const state = invoiceState(inv);
+  const isCancelled = state === 'CANCELLED';
+  const isPaid = state === 'PAID';
+  const today = luxDateInputValue();
 
   return (
     <div className="max-w-3xl mx-auto">
@@ -61,43 +66,21 @@ export default async function InvoicePage({
               </Link>
             )}
             <CloneInvoiceButton id={inv.id} number={inv.number} />
-            {(isDraft || isSent) && (
+            {!isCancelled && (
               <SendEmailButton
                 id={inv.id}
                 clientName={inv.client.name}
                 clientEmail={inv.client.email}
                 alreadySent={!!inv.sentAt}
                 number={inv.number}
+                primary={!isPaid && !inv.sentAt}
               />
             )}
-            {isSent && (
-              <StatusAction
+            {!isCancelled && !isPaid && (
+              <CancelInvoiceButton
                 id={inv.id}
-                nextStatus="PAID"
-                label="Mark as paid"
-                pendingLabel="Marking paid…"
-              />
-            )}
-            {!isDraft && !isCancelled && (
-              <StatusAction
-                id={inv.id}
-                nextStatus="CANCELLED"
-                label="Cancel"
-                variant="secondary"
-                pendingLabel="Cancelling…"
-                confirmTitle={`Cancel invoice ${inv.number}?`}
-                confirmConsequence={
-                  <>
-                    Invoice <strong className="font-semibold">{inv.number}</strong> for{' '}
-                    <strong className="font-semibold tabular-nums">
-                      {centsToEur(inv.totalCents)}
-                    </strong>{' '}
-                    stays in the records with a <strong className="font-semibold">Cancelled</strong>{' '}
-                    status, and its number is not reused. It does not refund anything and does not
-                    e-mail the client.
-                  </>
-                }
-                confirmLabel="Cancel invoice"
+                number={inv.number}
+                totalLabel={centsToEur(inv.totalCents)}
               />
             )}
             <DeleteInvoiceButton id={inv.id} number={inv.number} />
@@ -109,13 +92,42 @@ export default async function InvoicePage({
           the recipient — the user cannot verify a sent e-mail by looking.
           aria-live so VoiceOver announces it on the phone. (§7, §9) */}
       <div className="mb-5 flex flex-wrap items-center gap-3" aria-live="polite">
-        <StatusBadge status={effectiveStatus(inv)} />
+        <StatusBadge status={state} />
+        <span className="text-sm text-neutral-600">
+          {inv.sentAt ? `E-mailed on ${fmtDate(inv.sentAt)}` : 'Not e-mailed'}
+        </span>
         {sent && (
           <span className="text-sm text-brand-800 bg-brand-50 border border-brand-200 rounded-full px-3 py-1">
             Invoice {inv.number} sent to {inv.client.email ?? 'the client'}
           </span>
         )}
       </div>
+
+      {/* Payment does not depend on e-mail: any invoice that is not cancelled
+          can be marked paid, on the day the money arrived. */}
+      <Card className="mb-5">
+        <CardBody>
+          {isCancelled ? (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-sm text-neutral-700">
+                Cancelled on {fmtDate(inv.cancelledAt!)}. It does not count as owed.
+              </p>
+              <RestoreInvoiceButton id={inv.id} />
+            </div>
+          ) : isPaid ? (
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <PaidOnForm id={inv.id} today={today} paidOn={luxDateInputValue(inv.paidAt!)} />
+              <NotPaidAfterAllButton
+                id={inv.id}
+                number={inv.number}
+                paidOnLabel={fmtDate(inv.paidAt!)}
+              />
+            </div>
+          ) : (
+            <PaidOnForm id={inv.id} today={today} />
+          )}
+        </CardBody>
+      </Card>
 
       <Card className="mb-5">
         <CardBody>
@@ -149,7 +161,7 @@ export default async function InvoicePage({
               )}
               {inv.sentAt && (
                 <div className="flex justify-between">
-                  <span className="text-neutral-500">Sent</span>
+                  <span className="text-neutral-500">E-mailed</span>
                   <span>{fmtDate(inv.sentAt)}</span>
                 </div>
               )}

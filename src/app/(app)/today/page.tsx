@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { InvoiceStatus } from '@prisma/client';
+import { overdueWhere } from '@/lib/invoice-status';
 import { prisma } from '@/lib/prisma';
 import { requireUser } from '@/lib/session';
 import { Card } from '@/components/ui/Card';
@@ -165,7 +165,7 @@ export default async function TodayPage() {
     dueTodayCount,
     ordersToPack,
     overdueInvoices,
-    draftInvoiceCount,
+    overdueInvoiceCount,
     newLeadCount,
     longCycles,
     harvestToday,
@@ -196,12 +196,14 @@ export default async function TodayPage() {
       select: { ref: true, customerName: true, totalCents: true },
     }),
     prisma.invoice.findMany({
-      where: { status: InvoiceStatus.SENT, dueAt: { lt: now } },
+      where: overdueWhere(now),
       orderBy: [{ dueAt: 'asc' }],
       take: 3,
       select: { id: true, number: true, totalCents: true, client: { select: { name: true } } },
     }),
-    prisma.invoice.count({ where: { status: InvoiceStatus.DRAFT } }),
+    // `overdueInvoices` is capped at three rows for display; the headline
+    // number must count them all.
+    prisma.invoice.count({ where: overdueWhere(now) }),
     // Somebody waiting for an answer: a lead in People that nobody has
     // ticked as contacted. It was `Lead.status = NEW` until leads and
     // contacts became one person row — the cold campaign's 348 names are a
@@ -251,8 +253,8 @@ export default async function TodayPage() {
     },
     {
       key: 'overdue-invoices',
-      count: overdueInvoices.length,
-      label: `${plural(overdueInvoices.length, 'invoice', 'invoices')} past due`,
+      count: overdueInvoiceCount,
+      label: `${plural(overdueInvoiceCount, 'invoice', 'invoices')} past due`,
       href: '/invoices?f=overdue',
       tone: 'danger',
       items: overdueInvoices.map((i) => ({
@@ -298,14 +300,6 @@ export default async function TodayPage() {
       count: longCycles,
       label: `${plural(longCycles, 'cartridge', 'cartridges')} running ${CYCLE_CHECK_DAYS} days or more`,
       href: '/cartridges',
-      tone: 'calm',
-      items: [],
-    },
-    {
-      key: 'drafts',
-      count: draftInvoiceCount,
-      label: `draft ${plural(draftInvoiceCount, 'invoice', 'invoices')} not sent`,
-      href: '/invoices?f=draft',
       tone: 'calm',
       items: [],
     },

@@ -11,12 +11,14 @@ export function SendEmailButton({
   clientEmail,
   alreadySent,
   number,
+  primary = true,
 }: {
   id: string;
   clientName: string;
   clientEmail: string | null;
   alreadySent: boolean;
   number?: string;
+  primary?: boolean;
 }) {
   const [error, action, pending] = useActionState(sendInvoiceEmail, null);
 
@@ -40,7 +42,7 @@ export function SendEmailButton({
       <form action={action}>
         <input type="hidden" name="id" value={id} />
         <ConfirmSubmitButton
-          variant="primary"
+          variant={primary ? 'primary' : 'secondary'}
           confirmVariant="primary"
           disabled={pending}
           title={alreadySent ? 'Send this invoice again?' : 'Send this invoice by email?'}

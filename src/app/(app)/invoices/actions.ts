@@ -3,9 +3,10 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
-import { InvoiceStatus, Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { requireUser } from '@/lib/session';
+import { luxDateInputValue, luxWallClockToInstant } from '@/lib/date';
 import { claimInvoiceNumber, computeLine, computeTotals, type LineInput } from '@/lib/invoice';
 
 const lineSchema = z.object({
@@ -63,7 +64,6 @@ export async function createInvoice(
         issuedAt: new Date(payload.issuedAt),
         dueAt: payload.dueAt ? new Date(payload.dueAt) : null,
         notes: payload.notes?.trim() || null,
-        status: InvoiceStatus.DRAFT,
         subtotalCents: totals.subtotalCents,
         vatCents: totals.vatCents,
         totalCents: totals.totalCents,
@@ -100,7 +100,7 @@ export async function updateInvoice(
   const payload = parsePayload(formData.get('payload'));
   if (!payload) return 'Invalid data — please check the form.';
 
-  const existing = await prisma.invoice.findUnique({ where: { id }, select: { status: true } });
+  const existing = await prisma.invoice.findUnique({ where: { id }, select: { id: true } });
   if (!existing) return 'Invoice not found.';
 
   const { lines, totals } = await buildData(payload);
@@ -176,7 +176,6 @@ export async function cloneInvoice(formData: FormData) {
         issuedAt,
         dueAt,
         notes: src.notes,
-        status: InvoiceStatus.DRAFT,
         subtotalCents: src.subtotalCents,
         vatCents: src.vatCents,
         totalCents: src.totalCents,
@@ -204,19 +203,71 @@ export async function cloneInvoice(formData: FormData) {
   redirect(`/invoices/${clone.id}/edit`);
 }
 
-export async function setInvoiceStatus(formData: FormData) {
-  await requireUser();
-  const id = String(formData.get('id') ?? '');
-  const status = String(formData.get('status') ?? '') as InvoiceStatus;
-  if (!id || !Object.values(InvoiceStatus).includes(status)) return;
+// ── Payment and cancellation ────────────────────────────────────────────────
+// Paid is `paidAt`, cancelled is `cancelledAt`; neither depends on whether the
+// invoice was ever e-mailed. All four actions are idempotent, so a double tap or
+// a retried request leaves the same row.
 
-  const patch: Prisma.InvoiceUpdateInput = { status };
-  if (status === InvoiceStatus.SENT) patch.sentAt = new Date();
-  if (status === InvoiceStatus.PAID) patch.paidAt = new Date();
-
-  await prisma.invoice.update({ where: { id }, data: patch });
+function revalidateInvoice(id: string) {
   revalidatePath('/invoices');
   revalidatePath(`/invoices/${id}`);
+  revalidatePath('/today');
+  revalidatePath('/clients/[id]/edit', 'page');
+}
+
+// Stamps `paidAt`. `paidOn` (YYYY-MM-DD, a Luxembourg calendar day) is optional:
+// money arrives on days that are not today. Today keeps the real time, an
+// earlier day is stamped at noon so no zone can slide it to another date. Also
+// used to correct the date of an invoice already marked paid. A cancelled
+// invoice cannot be paid — restore it first.
+export async function markInvoicePaid(formData: FormData) {
+  await requireUser();
+  const id = String(formData.get('id') ?? '');
+  if (!id) return;
+
+  const paidOn = String(formData.get('paidOn') ?? '').trim();
+  let paidAt = new Date();
+  if (paidOn) {
+    const today = luxDateInputValue();
+    if (paidOn > today) return; // a payment cannot arrive in the future
+    if (paidOn !== today) {
+      const at = luxWallClockToInstant(paidOn, '12:00');
+      if (!at) return;
+      paidAt = at;
+    }
+  }
+
+  await prisma.invoice.updateMany({ where: { id, cancelledAt: null }, data: { paidAt } });
+  revalidateInvoice(id);
+}
+
+// "Not paid after all": clears the payment date.
+export async function markInvoiceUnpaid(formData: FormData) {
+  await requireUser();
+  const id = String(formData.get('id') ?? '');
+  if (!id) return;
+  await prisma.invoice.update({ where: { id }, data: { paidAt: null } });
+  revalidateInvoice(id);
+}
+
+// Only an unpaid invoice can be cancelled: a paid one has money against it.
+export async function cancelInvoice(formData: FormData) {
+  await requireUser();
+  const id = String(formData.get('id') ?? '');
+  if (!id) return;
+  await prisma.invoice.updateMany({
+    where: { id, paidAt: null, cancelledAt: null },
+    data: { cancelledAt: new Date() },
+  });
+  revalidateInvoice(id);
+}
+
+export async function restoreInvoice(formData: FormData) {
+  await requireUser();
+  const id = String(formData.get('id') ?? '');
+  if (!id) return;
+  await prisma.invoice.update({ where: { id }, data: { cancelledAt: null } });
+  revalidateInvoice(id);
 }
 
 export async function sendInvoiceEmail(

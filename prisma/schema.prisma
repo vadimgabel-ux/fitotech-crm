@@ -22,14 +22,6 @@ enum PlantCategory {
   OTHER
 }
 
-enum InvoiceStatus {
-  DRAFT
-  SENT
-  PAID
-  OVERDUE
-  CANCELLED
-}
-
 enum CartridgeStatus {
   STOCK       // produced, sitting in warehouse
   SOLD        // assigned to a client (invoice issued or manually linked)
@@ -208,13 +200,16 @@ model Invoice {
   client        Client        @relation(fields: [clientId], references: [id])
   issuedAt      DateTime      @default(now())
   dueAt         DateTime?
-  status        InvoiceStatus @default(DRAFT)
   subtotalCents Int           @default(0)
   vatCents      Int           @default(0)
   totalCents    Int           @default(0)
   notes         String?
+  // Facts about the invoice, not stages it moves through. Paid means `paidAt`
+  // is set; cancelled means `cancelledAt` is set; "overdue" is never stored,
+  // it is not-paid past `dueAt`. `sentAt` only records that it was e-mailed.
   sentAt        DateTime?
   paidAt        DateTime?
+  cancelledAt   DateTime?
   createdById   String
   createdBy     User          @relation("InvoiceCreatedBy", fields: [createdById], references: [id])
   createdAt     DateTime      @default(now())
@@ -222,9 +217,9 @@ model Invoice {
 
   items         InvoiceItem[]
 
-  @@index([status])
   @@index([clientId])
   @@index([issuedAt])
+  @@index([paidAt])
 }
 
 model InvoiceItem {

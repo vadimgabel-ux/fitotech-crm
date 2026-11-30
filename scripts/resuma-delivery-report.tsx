@@ -191,7 +191,7 @@ async function buildData(): Promise<ReportData> {
       where: {
         clientId: client.id,
         issuedAt: { gte: since },
-        status: { not: 'CANCELLED' },
+        cancelledAt: null,
       },
       include: { items: true },
       orderBy: { issuedAt: 'asc' },

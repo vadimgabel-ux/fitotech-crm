@@ -1,5 +1,4 @@
 import { pdf } from '@react-pdf/renderer';
-import { InvoiceStatus } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { loadCompanySettings } from '@/lib/invoice';
 import { InvoicePdf } from '@/components/InvoicePdf';
@@ -94,7 +93,7 @@ export async function sendInvoiceByEmail(invoiceId: string): Promise<void> {
     ],
   });
 
-  const patch: { sentAt: Date; status?: InvoiceStatus } = { sentAt: new Date() };
-  if (invoice.status === InvoiceStatus.DRAFT) patch.status = InvoiceStatus.SENT;
-  await prisma.invoice.update({ where: { id: invoiceId }, data: patch });
+  // E-mailing is a fact about the invoice, not a stage: it records when, and
+  // changes nothing about whether the invoice is paid.
+  await prisma.invoice.update({ where: { id: invoiceId }, data: { sentAt: new Date() } });
 }

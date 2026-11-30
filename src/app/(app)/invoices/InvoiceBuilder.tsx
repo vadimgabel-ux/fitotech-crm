@@ -287,21 +287,21 @@ export function InvoiceBuilder({
             <a
               href="/admin/products"
               target="_blank"
-              className="text-neutral-500 hover:text-neutral-800"
+              className="inline-flex items-center justify-center min-h-11 min-w-11 px-1 text-neutral-500 hover:text-neutral-800"
             >
               Edit catalog ↗
             </a>
             <button
               type="button"
               onClick={() => setPickerOpen(true)}
-              className="text-brand-700 font-medium hover:text-brand-800"
+              className="inline-flex items-center justify-center min-h-11 min-w-11 px-1 text-brand-700 font-medium hover:text-brand-800"
             >
               + Pick from catalog
             </button>
             <button
               type="button"
               onClick={() => addLineAfter(null)}
-              className="text-brand-700 font-medium hover:text-brand-800"
+              className="inline-flex items-center justify-center min-h-11 min-w-11 px-1 text-brand-700 font-medium hover:text-brand-800"
             >
               + Add blank line
             </button>
@@ -320,7 +320,7 @@ export function InvoiceBuilder({
                   <button
                     type="button"
                     onClick={() => addLineAfter(l.key)}
-                    className="text-brand-700 hover:text-brand-800 font-medium"
+                    className="inline-flex items-center justify-center min-h-11 min-w-11 px-1 text-brand-700 hover:text-brand-800 font-medium"
                   >
                     + Add line below
                   </button>
@@ -328,7 +328,7 @@ export function InvoiceBuilder({
                     <button
                       type="button"
                       onClick={() => removeLine(l.key)}
-                      className="text-red-600 hover:text-red-700"
+                      className="inline-flex items-center justify-center min-h-11 min-w-11 px-1 text-red-600 hover:text-red-700"
                     >
                       Remove
                     </button>
@@ -424,14 +424,14 @@ export function InvoiceBuilder({
           <button
             type="button"
             onClick={() => setPickerOpen(true)}
-            className="flex-1 min-w-[160px] rounded-lg border border-dashed border-brand-300 text-brand-700 hover:bg-brand-50/50 py-2.5 text-sm font-medium transition-colors"
+            className="flex-1 min-w-[160px] rounded-lg border border-dashed border-brand-300 text-brand-700 hover:bg-brand-50/50 min-h-11 py-2.5 text-sm font-medium transition-colors"
           >
             + Pick from catalog
           </button>
           <button
             type="button"
             onClick={() => addLineAfter(null)}
-            className="flex-1 min-w-[160px] rounded-lg border border-dashed border-neutral-300 text-neutral-700 hover:bg-neutral-50 py-2.5 text-sm font-medium transition-colors"
+            className="flex-1 min-w-[160px] rounded-lg border border-dashed border-neutral-300 text-neutral-700 hover:bg-neutral-50 min-h-11 py-2.5 text-sm font-medium transition-colors"
           >
             + Add blank line
           </button>

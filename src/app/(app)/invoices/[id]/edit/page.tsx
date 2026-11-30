@@ -68,7 +68,7 @@ export default async function EditInvoicePage({
     <div className="max-w-3xl mx-auto">
       <PageHeader
         title={`Edit ${invoice.number}`}
-        subtitle={`${invoice.status} — number is preserved when saving`}
+        subtitle="The invoice number is preserved when saving"
       />
       <Card>
         <CardBody>

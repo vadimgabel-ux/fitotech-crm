@@ -5,7 +5,7 @@
 //   docker compose exec -T crm node_modules/.bin/tsx prisma/import-invoices.ts /tmp/invoices.txt
 
 import { readFileSync } from 'node:fs';
-import { InvoiceStatus, PlantCategory, Prisma, PrismaClient, Role } from '@prisma/client';
+import { PlantCategory, Prisma, PrismaClient, Role } from '@prisma/client';
 
 const prisma = new PrismaClient();
 
@@ -245,7 +245,6 @@ async function main() {
         clientId: clientByName[inv.clientName],
         issuedAt: inv.issuedAt,
         dueAt: inv.dueAt,
-        status: InvoiceStatus.PAID,
         sentAt: inv.issuedAt,
         paidAt: inv.dueAt,
         subtotalCents: inv.subtotalCents,

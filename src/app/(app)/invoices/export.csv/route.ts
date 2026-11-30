@@ -1,6 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import { auth } from '@/auth';
-import { effectiveStatus } from '@/lib/invoice-status';
+import { invoiceState, STATE_LABEL } from '@/lib/invoice-status';
 import { luxDateInputValue } from '@/lib/date';
 
 export const runtime = 'nodejs';
@@ -37,7 +37,9 @@ export async function GET() {
     ],
     ...invoices.map((i) => [
       i.number,
-      effectiveStatus(i),
+      // Same column, same position; the value is the derived one the screens
+      // show (PAID / NOT PAID / OVERDUE / CANCELLED), upper-cased as before.
+      STATE_LABEL[invoiceState(i)].toUpperCase(),
       luxDateInputValue(i.issuedAt),
       i.dueAt ? luxDateInputValue(i.dueAt) : '',
       i.client.name,

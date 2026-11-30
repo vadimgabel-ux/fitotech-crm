@@ -5,19 +5,17 @@
 // family as ClientOrders and ClientTasks down to the card/table split, so the
 // page reads as one screen rather than three designs that share a client id.
 //
-// `effectiveStatus` is used rather than the stored status because a SENT
-// invoice past its due date is OVERDUE on every other screen in the app, and
-// a client page that disagreed with the invoice list about who is late would
-// be worse than no panel at all.
+// `invoiceState` is shared with the invoice list so a client page that
+// disagreed with it about who is late would be impossible rather than merely
+// unwelcome. Cancelled invoices count towards no figure.
 
 import Link from 'next/link';
 import { prisma } from '@/lib/prisma';
-import { InvoiceStatus } from '@prisma/client';
 import { Card, CardBody } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { centsToEur } from '@/lib/money';
 import { fmtDateLux, fmtDateShortLux } from '@/lib/date';
-import { effectiveStatus } from '@/lib/invoice-status';
+import { invoiceState } from '@/lib/invoice-status';
 import { StatusBadge } from '../../../invoices/StatusBadge';
 
 const CAP = 100;
@@ -32,7 +30,8 @@ export async function ClientInvoices({ clientId }: { clientId: string }) {
       number: true,
       issuedAt: true,
       dueAt: true,
-      status: true,
+      paidAt: true,
+      cancelledAt: true,
       totalCents: true,
     },
   });
@@ -65,15 +64,15 @@ export async function ClientInvoices({ clientId }: { clientId: string }) {
 
   // The three figures worth knowing about somebody you bill: what they have
   // paid, what is still out, and how much of that is late.
-  const rows = invoices.map((i) => ({ ...i, effective: effectiveStatus(i) }));
+  const rows = invoices.map((i) => ({ ...i, effective: invoiceState(i) }));
   const paidCents = rows
-    .filter((i) => i.effective === InvoiceStatus.PAID)
+    .filter((i) => i.effective === 'PAID')
     .reduce((s, i) => s + i.totalCents, 0);
   const openRows = rows.filter(
-    (i) => i.effective === InvoiceStatus.SENT || i.effective === InvoiceStatus.OVERDUE,
+    (i) => i.effective === 'NOT_PAID' || i.effective === 'OVERDUE',
   );
   const openCents = openRows.reduce((s, i) => s + i.totalCents, 0);
-  const overdueRows = rows.filter((i) => i.effective === InvoiceStatus.OVERDUE);
+  const overdueRows = rows.filter((i) => i.effective === 'OVERDUE');
   const overdueCents = overdueRows.reduce((s, i) => s + i.totalCents, 0);
 
   return (
