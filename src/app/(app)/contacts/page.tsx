@@ -28,17 +28,23 @@ const SORTS = {
   name: { label: 'Name', orderBy: { name: 'asc' } },
   company: { label: 'Company', orderBy: { company: 'asc' } },
   role: { label: 'Role', orderBy: { role: 'asc' } },
+  source: { label: 'From', orderBy: { source: 'asc' } },
 } as const;
 
 type SortKey = keyof typeof SORTS;
 
 function orderFor(sort: SortKey, dir: 'asc' | 'desc'): Prisma.ContactOrderByWithRelationInput[] {
-  const field = Object.keys(SORTS[sort].orderBy)[0] as 'createdAt' | 'name' | 'company' | 'role';
-  // Nulls last on company, otherwise the blanks sit at the top of the list and
-  // the first screenful says nothing.
+  const field = Object.keys(SORTS[sort].orderBy)[0] as
+    | 'createdAt'
+    | 'name'
+    | 'company'
+    | 'role'
+    | 'source';
+  // Nulls last wherever the field can be blank, otherwise the empties sit at
+  // the top and the first screenful says nothing.
   const primary =
-    field === 'company'
-      ? ({ company: { sort: dir, nulls: 'last' } } as Prisma.ContactOrderByWithRelationInput)
+    field === 'company' || field === 'role' || field === 'source'
+      ? ({ [field]: { sort: dir, nulls: 'last' } } as Prisma.ContactOrderByWithRelationInput)
       : ({ [field]: dir } as Prisma.ContactOrderByWithRelationInput);
   // A stable tie-break, so two people with the same role never swap places
   // between loads.
@@ -398,13 +404,10 @@ export default async function ContactsPage({
                     </span>
                   </th>
                   <SortTh col="role" label="Role" view={view} className="w-[16%] lg:w-[13%]" />
-                  <Th className="w-[16%] lg:w-[13%]">From</Th>
+                  <SortTh col="source" label="From" view={view} className="w-[16%] lg:w-[13%]" />
                   <Th className="w-[30%] lg:w-[20%]">E-mail</Th>
                   <Th className="hidden w-[14%] lg:table-cell">Phone</Th>
                   <SortTh col="added" label="Added" view={view} className="hidden w-[8%] lg:table-cell" />
-                  <th scope="col" className="w-12 px-1 py-3">
-                    <span className="sr-only">Open</span>
-                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-100">
@@ -414,7 +417,7 @@ export default async function ContactsPage({
                       <tr className="bg-neutral-50">
                         <th
                           scope="rowgroup"
-                          colSpan={7}
+                          colSpan={6}
                           className="px-4 py-1.5 text-left text-sm font-semibold text-neutral-700"
                         >
                           {head}
@@ -476,16 +479,6 @@ export default async function ContactsPage({
                       </td>
                       <td className="hidden px-2 py-2 text-xs text-neutral-500 tabular-nums whitespace-nowrap lg:table-cell">
                         {fmtDateShortLux(c.createdAt)}
-                      </td>
-                      <td className="px-2 py-2">
-                        <Link
-                          href={`/contacts/${c.id}`}
-                          aria-label={`Open ${c.name}${c._count.tasks ? `, ${c._count.tasks} task${c._count.tasks === 1 ? '' : 's'}` : ''}`}
-                          title={c._count.tasks ? `${c._count.tasks} task${c._count.tasks === 1 ? '' : 's'}` : 'Open'}
-                          className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-neutral-600 hover:bg-neutral-100 hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
-                        >
-                          <span aria-hidden="true">→</span>
-                        </Link>
                       </td>
                     </tr>
                   </Fragment>
