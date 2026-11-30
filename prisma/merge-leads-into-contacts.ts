@@ -269,6 +269,10 @@ async function main() {
             convertedToClientId: lead.convertedToClientId,
             leadId: lead.id,
             sourceKey: `lead:${lead.id}`,
+            // The day we met them, not the day the merge ran. Without this
+            // everybody who came over arrives dated today, the Added column
+            // lies and sorting by it puts a June enquiry above last week's.
+            createdAt: lead.createdAt,
           },
           select: { id: true },
         });
