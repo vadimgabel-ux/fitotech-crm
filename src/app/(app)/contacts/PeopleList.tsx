@@ -476,6 +476,13 @@ export async function PeopleList({
               </caption>
               <thead className="bg-neutral-50 text-left text-neutral-600">
                 <tr>
+                  <SortTh
+                    col="added"
+                    label="Added"
+                    view={view}
+                    base={cfg.base}
+                    className="hidden w-[7%] lg:table-cell"
+                  />
                   <th
                     scope="col"
                     className={
@@ -503,17 +510,10 @@ export async function PeopleList({
                     base={cfg.base}
                     className={cfg.sales ? 'w-[13%] lg:w-[11%]' : 'w-[16%] lg:w-[13%]'}
                   />
-                  {cfg.sales && <Th className="w-[9%] lg:w-[8%]">Contacted</Th>}
                   <Th className={cfg.sales ? 'w-[22%] lg:w-[16%]' : 'w-[30%] lg:w-[20%]'}>E-mail</Th>
                   <Th className="hidden w-[12%] lg:table-cell">Phone</Th>
                   {cfg.sales && <Th className="w-[17%] lg:w-[14%]">Client</Th>}
-                  <SortTh
-                    col="added"
-                    label="Added"
-                    view={view}
-                    base={cfg.base}
-                    className="hidden w-[7%] lg:table-cell"
-                  />
+                  {cfg.sales && <Th className="w-[9%] lg:w-[8%]">Contacted</Th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-100">
@@ -531,6 +531,9 @@ export async function PeopleList({
                       </tr>
                     )}
                     <tr className="align-middle hover:bg-neutral-50 focus-within:bg-neutral-50">
+                      <td className="hidden px-2 py-2 text-xs text-neutral-500 tabular-nums whitespace-nowrap lg:table-cell">
+                        {fmtDateShortLux(c.createdAt)}
+                      </td>
                       <td className="px-2 py-2">
                         <Link
                           href={`/contacts/${c.id}`}
@@ -566,11 +569,6 @@ export async function PeopleList({
                           labelKind="source"
                         />
                       </td>
-                      {cfg.sales && (
-                        <td className="px-2 py-2">
-                          <ContactedBox id={c.id} name={c.name} contactedAt={c.contactedAt} />
-                        </td>
-                      )}
                       <td className="px-2 py-2">
                         {c.email && (
                           <a href={`mailto:${c.email}`} className={linkCls} title={c.email}>
@@ -597,9 +595,11 @@ export async function PeopleList({
                           />
                         </td>
                       )}
-                      <td className="hidden px-2 py-2 text-xs text-neutral-500 tabular-nums whitespace-nowrap lg:table-cell">
-                        {fmtDateShortLux(c.createdAt)}
-                      </td>
+                      {cfg.sales && (
+                        <td className="px-2 py-2">
+                          <ContactedBox id={c.id} name={c.name} contactedAt={c.contactedAt} />
+                        </td>
+                      )}
                     </tr>
                   </Fragment>
                 ))}
