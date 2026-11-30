@@ -15,7 +15,8 @@
 // Six groups, each one a question with an answer:
 //
 //   Today     — the home screen. What needs attention, nothing else.
-//   People    — Contacts, Leads, Clients. Three views of a person.
+//   People    — Leads, Suppliers, Office, Clients. One person row (Contact)
+//               with a kind, plus the staff and the accounts we invoice.
 //   Money     — Orders, Invoices. Did we get paid.
 //   Grow      — Harvest, Measurements, Cartridges. The growing room.
 //   Library   — Documents.
@@ -84,15 +85,17 @@ export const GROUPS: NavGroup[] = [
   {
     key: 'people',
     label: 'People',
-    // Contacts first: fifty business cards from the expos, and looking one up
-    // by name at a stand is the most common thing anybody does in this group.
+    // Leads first: looking a person up by name at a stand is the most common
+    // thing anybody does in this group, and almost everybody in People is a
+    // lead. The URL is /contacts because that is where these people have
+    // always lived — Contacts and Leads were one list all along (2026-11).
     href: '/contacts',
     sections: [
-      { href: '/contacts', label: 'Contacts' },
-      // The card scanner belongs with the people it creates, and it is the one
-      // screen opened standing at a stand with a card in the other hand.
-      { href: '/scan', label: 'Scan' },
-      { href: '/leads', label: 'Leads' },
+      { href: '/contacts', label: 'Leads' },
+      { href: '/suppliers', label: 'Suppliers' },
+      // The company's own staff: they are the CRM's login accounts, and the
+      // list of who to ring belongs with the other people, not in Settings.
+      { href: '/office', label: 'Office' },
       { href: '/clients', label: 'Clients' },
     ],
     tab: true,
@@ -145,7 +148,15 @@ export function groupFor(path: string): GroupKey | null {
 
   if (
     startsWith(path, '/contacts') ||
+    // The card scanner is no longer a section of its own — it is one of the
+    // two ways to start a new lead — but it is still a People screen, so the
+    // group header and the bottom tab say People while it is open.
     startsWith(path, '/scan') ||
+    startsWith(path, '/suppliers') ||
+    startsWith(path, '/office') ||
+    // /leads only redirects now (to the Leads list, or to the person a lead
+    // was merged into). It stays claimed so the one frame it is on screen is
+    // not a frame with no group.
     startsWith(path, '/leads') ||
     startsWith(path, '/clients')
   ) {

@@ -4,7 +4,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 export default function ContactsLoading() {
   return (
     <div aria-busy="true">
-      <PageHeader title="Contacts" subtitle="Loading…" />
+      <PageHeader title="Leads" subtitle="Loading…" />
       <div className="mb-5 h-11 w-full animate-pulse rounded-lg bg-neutral-200" />
       <Card className="overflow-hidden">
         <ul className="divide-y divide-neutral-100">
@@ -16,7 +16,7 @@ export default function ContactsLoading() {
           ))}
         </ul>
       </Card>
-      <p className="sr-only">Loading contacts…</p>
+      <p className="sr-only">Loading leads…</p>
     </div>
   );
 }

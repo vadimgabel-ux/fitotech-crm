@@ -18,6 +18,7 @@ export default async function AdminPage() {
     cartridgeStock,
     cartridgeInUse,
     cartridgeCompleted,
+    archivedLeadCount,
   ] = await Promise.all([
     prisma.user.count({ where: { active: true } }),
     prisma.product.count({ where: { active: true } }),
@@ -27,12 +28,15 @@ export default async function AdminPage() {
     prisma.cartridge.count({ where: { status: 'STOCK' } }),
     prisma.cartridge.count({ where: { status: 'IN_USE' } }),
     prisma.cartridge.count({ where: { status: 'COMPLETED' } }),
+    prisma.lead.count({ where: { archivedAt: { not: null } } }),
   ]);
 
   const tiles = [
     { href: '/clients', title: 'Clients', desc: `${clientCount} active` },
     { href: '/admin/company', title: 'Company', desc: 'Invoice header, VAT, IBAN, counter' },
-    { href: '/admin/users', title: 'Users', desc: `${userCount} active` },
+    // The list of us is in People → Office now; this tile is the way in for
+    // somebody who came looking for it in Settings.
+    { href: '/office', title: 'Office', desc: `${userCount} active ${userCount === 1 ? 'account' : 'accounts'}` },
     { href: '/admin/products', title: 'Products', desc: `${productCount} SKUs — prices & VAT` },
     {
       href: '/admin/catalog',
@@ -49,6 +53,12 @@ export default async function AdminPage() {
       href: '/admin/experiments',
       title: 'Experiment journal',
       desc: `${cartridgeCompleted} completed cycles`,
+    },
+    // Pushed here out of People (2026-11): a closed record, not work.
+    {
+      href: '/admin/lead-archive',
+      title: 'Cold campaign archive',
+      desc: `${archivedLeadCount} ${archivedLeadCount === 1 ? 'lead' : 'leads'} from the campaign that ended`,
     },
   ];
 

@@ -6,6 +6,8 @@ import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { requireUser } from '@/lib/session';
 import { fmtDateLux } from '@/lib/date';
+import { linkContactToClient } from '@/lib/order-client';
+import { isContactKind, type ContactKind } from '@/lib/lead-merge';
 import {
   EDITABLE_FIELDS,
   checkVocab,
@@ -15,9 +17,11 @@ import {
   type EditableField,
 } from '@/lib/contact-fields';
 
-// A Contact is a person met at an expo or come in through the card page. It is
-// not a Lead (a sales opportunity with a pipeline stage) and not a Client
-// (somebody we invoice), and nothing here promotes one into either.
+// A Contact is a person: somebody met at an expo, come in through the form on
+// the site, or a supplier we buy from. `kind` says which of those they are to
+// us ("lead" or "supplier") and `role` says what they do. There is no longer a
+// second table of people — the `Lead` rows that remain are the record of a
+// cold campaign that ended, not relationships anybody is working.
 
 const schema = z.object({
   name: nameField,
@@ -25,6 +29,8 @@ const schema = z.object({
   email: emailField,
   phone: looseTextField,
   role: z.string().trim().optional(),
+  city: looseTextField,
+  country: looseTextField,
   lang: z.string().trim().optional(),
   owner: z.string().trim().optional(),
   eventTag: z.string().trim().optional(),
@@ -55,6 +61,8 @@ function parse(formData: FormData) {
     email: formData.get('email') ?? '',
     phone: formData.get('phone') ?? '',
     role: role.key ?? '',
+    city: formData.get('city') ?? '',
+    country: formData.get('country') ?? '',
     lang: formData.get('lang') ?? '',
     owner: formData.get('owner') ?? '',
     eventTag: formData.get('eventTag') ?? '',
@@ -81,6 +89,8 @@ function dataFrom(v: z.infer<typeof schema>, formData?: FormData) {
     email: v.email ? v.email.toLowerCase() : null,
     phone: v.phone || null,
     role: v.role || null,
+    city: v.city || null,
+    country: v.country || null,
     lang: v.lang || 'en',
     owner: v.owner || null,
     eventTag: v.eventTag || null,
@@ -90,7 +100,12 @@ function dataFrom(v: z.infer<typeof schema>, formData?: FormData) {
 }
 
 function revalidateContacts(id?: string) {
+  // Three lists read the same table (Leads, Suppliers, and Today's count of
+  // people nobody has answered), so a write to one person refreshes all of
+  // them rather than leaving a stale count on the home screen.
   revalidatePath('/contacts');
+  revalidatePath('/suppliers');
+  revalidatePath('/today');
   if (id) {
     revalidatePath(`/contacts/${id}`);
     revalidatePath(`/contacts/${id}/edit`);
@@ -103,8 +118,11 @@ export async function createContact(_prev: string | null, formData: FormData) {
   const parsed = parse(formData);
   if (!parsed.success) return parsed.error.issues[0]?.message ?? 'Could not save this contact.';
 
+  const kindRaw = String(formData.get('kind') ?? 'lead');
+  const kind: ContactKind = isContactKind(kindRaw) ? kindRaw : 'lead';
+
   const created = await prisma.contact.create({
-    data: { ...dataFrom(parsed.data, formData), source: parsed.data.source || 'manual' },
+    data: { ...dataFrom(parsed.data, formData), kind, source: parsed.data.source || 'manual' },
     select: { id: true },
   });
   revalidateContacts(created.id);
@@ -128,11 +146,13 @@ export async function deleteContact(formData: FormData) {
   await requireUser();
   const id = String(formData.get('id') ?? '');
   if (!id) return;
+  // Which list to land back on — the one they were just removed from.
+  const victim = await prisma.contact.findUnique({ where: { id }, select: { kind: true } });
   // The task links go with the contact (the cascade on TaskContact); the tasks
   // themselves stay.
   await prisma.contact.delete({ where: { id } });
   revalidateContacts();
-  redirect('/contacts');
+  redirect(victim?.kind === 'supplier' ? '/suppliers' : '/contacts');
 }
 
 // ── Edit in place ───────────────────────────────────────────────────────────
@@ -176,3 +196,80 @@ export async function updateContactField(
 // Records that somebody agreed to be written to, or took it back. There is no
 // column for it: the decision is a stamped line appended to `Contact.notice`
 
+
+// ── Have we got back to them? ───────────────────────────────────────────────
+//
+// `Lead.status` used to answer this with a five-stage pipeline that nobody
+// kept up to date. A tick box and a date answer it honestly: ticking stamps
+// the moment, unticking clears it, and the person's page prints the date.
+
+export type ContactedResult =
+  | { ok: true; contactedAt: string | null }
+  | { ok: false; error: string };
+
+export async function setContactContacted(id: string, on: boolean): Promise<ContactedResult> {
+  await requireUser();
+  if (typeof id !== 'string' || !id) return { ok: false, error: 'No such person. Reload.' };
+  const when = on ? new Date() : null;
+  try {
+    const exists = await prisma.contact.findUnique({ where: { id }, select: { id: true } });
+    if (!exists) return { ok: false, error: 'This person no longer exists. Reload.' };
+    await prisma.contact.update({ where: { id }, data: { contactedAt: when } });
+  } catch {
+    return { ok: false, error: 'Not saved: the server failed. Try again.' };
+  }
+  revalidateContacts(id);
+  return { ok: true, contactedAt: when ? when.toISOString() : null };
+}
+
+// ── Make a client ───────────────────────────────────────────────────────────
+//
+// The matching is src/lib/order-client.ts's, not a second copy of it: on the
+// e-mail, never on the name, filling only what is blank on a client that
+// already exists. So a lead who had already bought through the webshop links
+// to that client instead of becoming a second account, and tapping twice does
+// nothing the second time.
+
+export type MakeClientResult =
+  | { ok: true; clientId: string; clientName: string; created: boolean; alreadyLinked: boolean }
+  | { ok: false; error: string };
+
+export async function makeClientFromContact(id: string): Promise<MakeClientResult> {
+  await requireUser();
+  if (typeof id !== 'string' || !id) return { ok: false, error: 'No such person. Reload.' };
+  try {
+    const res = await prisma.$transaction((tx) => linkContactToClient(tx, id));
+    if (!res) return { ok: false, error: 'This person no longer exists. Reload.' };
+    revalidateContacts(id);
+    revalidatePath('/clients');
+    revalidatePath(`/clients/${res.clientId}/edit`);
+    return {
+      ok: true,
+      clientId: res.clientId,
+      clientName: res.clientName,
+      created: res.clientCreated,
+      alreadyLinked: res.alreadyLinked,
+    };
+  } catch {
+    return { ok: false, error: 'Not saved: the server failed. Try again.' };
+  }
+}
+
+// ── Lead or supplier ────────────────────────────────────────────────────────
+//
+// "kind" is what somebody is to us, and it is the one fact about a person that
+// can be wrong on arrival: a card scanned at an expo is filed as a lead, and
+// the man was selling substrate. Moving them is one form on their page, not a
+// re-entry of the whole person.
+
+export async function setContactKind(formData: FormData) {
+  await requireUser();
+  const id = String(formData.get('id') ?? '');
+  const raw = String(formData.get('kind') ?? '');
+  if (!id || !isContactKind(raw)) return;
+  const exists = await prisma.contact.findUnique({ where: { id }, select: { id: true } });
+  if (!exists) return;
+  await prisma.contact.update({ where: { id }, data: { kind: raw } });
+  revalidateContacts(id);
+  redirect(`/contacts/${id}`);
+}

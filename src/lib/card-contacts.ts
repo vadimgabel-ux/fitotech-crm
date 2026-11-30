@@ -23,10 +23,12 @@ export type Duplicate = {
 };
 
 /**
- * Does this e-mail already belong to somebody? Contacts first, then leads —
- * fifty contacts from one afternoon at an expo include people already in the
- * leads list, and a second row for the same address means two people writing
- * to them without seeing each other's letters.
+ * Does this e-mail already belong to somebody? People first, then the cold
+ * campaign's archive — fifty cards from one afternoon at an expo include
+ * people already in People, and a second row for the same address means two
+ * people writing to them without seeing each other's letters. A hit in the
+ * archive is worth saying too: it means this address was cold-mailed in
+ * October, which is something to know before saying hello again.
  */
 export async function findByEmail(email: string): Promise<Duplicate | null> {
   const clean = email.trim().toLowerCase();
@@ -50,7 +52,7 @@ export async function findByEmail(email: string): Promise<Duplicate | null> {
 }
 
 export const duplicateHref = (d: Duplicate) =>
-  d.kind === 'contact' ? `/contacts/${d.id}` : `/leads/${d.id}`;
+  d.kind === 'contact' ? `/contacts/${d.id}` : `/admin/lead-archive/${d.id}`;
 
 /** Start of the Luxembourg day `days` from now — what an all-day task is due on. */
 export function followUpDue(days = FOLLOW_UP_DAYS): Date {

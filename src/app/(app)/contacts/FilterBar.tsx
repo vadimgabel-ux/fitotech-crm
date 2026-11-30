@@ -14,19 +14,31 @@ const selectCls =
   'h-11 w-full min-w-0 rounded-lg border border-neutral-300 bg-white px-3 pr-8 text-[15px] focus:outline-none focus:border-brand-500 focus-visible:ring-2 focus-visible:ring-brand-500';
 
 export function FilterBar({
+  base,
   q,
   role,
   source,
+  contacted,
+  showContacted,
   sort,
   dir,
+  roleLabel,
+  searchLabel,
   roleOptions,
   sourceOptions,
 }: {
+  /** The list this bar belongs to — /contacts or /suppliers. */
+  base: string;
   q: string;
   role: string;
   source: string;
+  contacted: string;
+  /** Only the sales lists ask "have we got back to them". */
+  showContacted: boolean;
   sort: string;
   dir: string;
+  roleLabel: string;
+  searchLabel: string;
   roleOptions: Option[];
   sourceOptions: Option[];
 }) {
@@ -41,7 +53,7 @@ export function FilterBar({
       if (s) params.set(k, s);
     }
     const qs = params.toString();
-    startTransition(() => router.push(qs ? `/contacts?${qs}` : '/contacts'));
+    startTransition(() => router.push(qs ? `${base}?${qs}` : base));
   }
 
   function onSubmit(e: FormEvent<HTMLFormElement>) {
@@ -52,12 +64,12 @@ export function FilterBar({
   const apply = (e: React.ChangeEvent<HTMLSelectElement>) => e.currentTarget.form && go(e.currentTarget.form);
 
   return (
-    <form action="/contacts" method="get" role="search" onSubmit={onSubmit} className="mb-3 space-y-2">
+    <form action={base} method="get" role="search" onSubmit={onSubmit} className="mb-3 space-y-2">
       <input type="hidden" name="sort" value={sort} />
       <input type="hidden" name="dir" value={dir} />
       <div className="flex gap-2">
         <label htmlFor="contact-q" className="sr-only">
-          Search contacts by name, company or e-mail
+          {searchLabel}
         </label>
         <input
           id="contact-q"
@@ -80,10 +92,10 @@ export function FilterBar({
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         <div className="min-w-0">
           <label htmlFor="f-role" className="sr-only">
-            Filter by role
+            Filter by {roleLabel.toLowerCase()}
           </label>
           <select id="f-role" name="role" defaultValue={role} onChange={apply} className={selectCls}>
-            <option value="">All roles</option>
+            <option value="">All {roleLabel.toLowerCase() === 'supplies' ? 'supplies' : 'roles'}</option>
             {roleOptions.map((o) => (
               <option key={o.value} value={o.value}>
                 {o.label}
@@ -104,6 +116,26 @@ export function FilterBar({
             ))}
           </select>
         </div>
+        {/* Who is still waiting for an answer — the question Today asks on the
+            home screen, so the list can answer it in one tap. */}
+        {showContacted && (
+          <div className="min-w-0">
+            <label htmlFor="f-contacted" className="sr-only">
+              Filter by whether we have contacted them
+            </label>
+            <select
+              id="f-contacted"
+              name="contacted"
+              defaultValue={contacted}
+              onChange={apply}
+              className={selectCls}
+            >
+              <option value="">Contacted or not</option>
+              <option value="no">Not contacted yet</option>
+              <option value="yes">Contacted</option>
+            </select>
+          </div>
+        )}
       </div>
       <noscript>
         <button type="submit" className="h-11 rounded-lg border border-neutral-300 bg-white px-5 text-[15px]">

@@ -15,7 +15,7 @@ export default function ScanError({
       reset={reset}
       what="the card scanner"
       backHref="/contacts"
-      backLabel="Back to contacts"
+      backLabel="Back to Leads"
     />
   );
 }

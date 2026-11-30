@@ -1,6 +1,11 @@
 import type { LeadStatus } from '@prisma/client';
 import { cn } from '@/lib/cn';
 
+// The pipeline stage a lead was left at when the campaign ended. It is history
+// now — the archive is the only screen that renders one, and nothing can
+// change it. Live people answer the same question with a date
+// (`Contact.contactedAt`) instead of a five-stage pipeline.
+
 const CLASSES: Record<LeadStatus, string> = {
   NEW: 'bg-blue-50 text-blue-800',
   CONTACTED: 'bg-amber-50 text-amber-800',

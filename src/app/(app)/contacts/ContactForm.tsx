@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/Label';
 import { Select } from '@/components/ui/Select';
 import { Textarea } from '@/components/ui/Textarea';
 import { CONTACT_ROLES, contactRoleLabel, contactSourceShort } from '@/lib/office';
+import { SUPPLIER_ROLES, type ContactKind } from '@/lib/lead-merge';
 import { createContact, updateContact } from './actions';
 
 export type ContactInitial = {
@@ -17,6 +18,9 @@ export type ContactInitial = {
   email: string | null;
   phone: string | null;
   role: string | null;
+  kind: string;
+  city: string | null;
+  country: string | null;
   lang: string;
   owner: string | null;
   eventTag: string | null;
@@ -43,13 +47,21 @@ export function ContactForm({
   initial,
   roles = [],
   sources = [],
+  kind = 'lead',
 }: {
   initial?: ContactInitial;
   /** Keys in use in the database; the form adds them to what it always offered. */
   roles?: string[];
   sources?: string[];
+  /** What a new person is to us. An existing one is moved on their own page. */
+  kind?: ContactKind;
 }) {
-  const roleKeys = [...new Set<string>([...CONTACT_ROLES, ...roles, ...(initial?.role ? [initial.role] : [])])];
+  // `kind` decides which roles are offered first, not what may be typed: a
+  // supplier supplies seeds or parts, a lead is a chef or a distributor, and
+  // anybody can still type something new.
+  const effectiveKind = (initial?.kind as ContactKind | undefined) ?? kind;
+  const offered = effectiveKind === 'supplier' ? SUPPLIER_ROLES : CONTACT_ROLES;
+  const roleKeys = [...new Set<string>([...offered, ...roles, ...(initial?.role ? [initial.role] : [])])];
   const [newRole, setNewRole] = useState(false);
   const [newSource, setNewSource] = useState(false);
   const sourceOptions = [...SOURCES];
@@ -59,10 +71,19 @@ export function ContactForm({
   const router = useRouter();
   const action = initial ? updateContact.bind(null, initial.id) : createContact;
   const [error, formAction, pending] = useActionState(action, null);
-  const cancelHref = initial ? `/contacts/${initial.id}` : '/contacts';
+  const cancelHref = initial
+    ? `/contacts/${initial.id}`
+    : effectiveKind === 'supplier'
+      ? '/suppliers'
+      : '/contacts';
 
   return (
     <form action={formAction} className="space-y-4">
+      {/* Which list this person joins. Not a control: a new supplier is
+          started from the supplier list, and anybody filed wrongly is moved
+          from their own page, where the move is one button and not a field
+          somebody has to notice. */}
+      {!initial && <input type="hidden" name="kind" value={effectiveKind} />}
       <div>
         <Label htmlFor="name">Name</Label>
         <Input
@@ -87,14 +108,20 @@ export function ContactForm({
           />
         </div>
         <div>
-          <Label htmlFor="role">What they do</Label>
+          <Label htmlFor="role">
+            {effectiveKind === 'supplier' ? 'What they supply' : 'What they do'}
+          </Label>
           {newRole ? (
             <Input
               id="role"
               name="role"
               autoFocus
               defaultValue=""
-              placeholder="Wholesaler, caterer, school…"
+              placeholder={
+                effectiveKind === 'supplier'
+                  ? 'Substrate, lighting, packaging…'
+                  : 'Wholesaler, caterer, school…'
+              }
               autoComplete="off"
             />
           ) : (
@@ -189,6 +216,29 @@ export function ContactForm({
 
       <div className="grid sm:grid-cols-2 gap-4">
         <div>
+          <Label htmlFor="city">City</Label>
+          <Input
+            id="city"
+            name="city"
+            defaultValue={initial?.city ?? ''}
+            autoComplete="address-level2"
+            placeholder="Luxembourg"
+          />
+        </div>
+        <div>
+          <Label htmlFor="country">Country</Label>
+          <Input
+            id="country"
+            name="country"
+            defaultValue={initial?.country ?? ''}
+            autoComplete="country-name"
+            placeholder="Luxembourg"
+          />
+        </div>
+      </div>
+
+      <div className="grid sm:grid-cols-2 gap-4">
+        <div>
           <Label htmlFor="lang">Language</Label>
           <Select id="lang" name="lang" defaultValue={initial?.lang ?? 'en'}>
             {LANGS.map((l) => (
@@ -243,7 +293,13 @@ export function ContactForm({
           Cancel
         </Button>
         <Button type="submit" size="lg" className="flex-1" disabled={pending}>
-          {pending ? 'Saving…' : initial ? 'Save changes' : 'Add contact'}
+          {pending
+            ? 'Saving…'
+            : initial
+              ? 'Save changes'
+              : effectiveKind === 'supplier'
+                ? 'Add supplier'
+                : 'Add lead'}
         </Button>
       </div>
     </form>

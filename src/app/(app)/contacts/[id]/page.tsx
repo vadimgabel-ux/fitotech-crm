@@ -9,7 +9,11 @@ import { ConfirmSubmitButton } from '@/components/ui/ConfirmDialog';
 import { fmtDateTimeLux } from '@/lib/date';
 import { storedFileState } from '@/lib/uploads';
 import { contactRoleLabel, contactSourceLong } from '@/lib/office';
-import { deleteContact } from '../actions';
+import { contactKindLabel } from '@/lib/lead-merge';
+import { SubmitButton } from '@/components/ui/SubmitButton';
+import { deleteContact, setContactKind } from '../actions';
+import { ContactedBox } from '../ContactedBox';
+import { MakeClientButton } from '../MakeClientButton';
 import { TaskRow, TASK_ROW_SELECT, isOverdue, type TaskRowData } from '../../tasks/TaskRow';
 
 export const dynamic = 'force-dynamic';
@@ -40,7 +44,8 @@ export default async function ContactDetailPage({ params }: { params: Promise<{ 
   const contact = await prisma.contact.findUnique({
     where: { id },
     include: {
-      lead: { select: { id: true, name: true, venue: true } },
+      lead: { select: { id: true, name: true, venue: true, archivedAt: true } },
+      convertedToClient: { select: { id: true, name: true } },
       tasks: {
         orderBy: { createdAt: 'desc' },
         include: { task: { select: TASK_ROW_SELECT } },
@@ -68,20 +73,24 @@ export default async function ContactDetailPage({ params }: { params: Promise<{ 
   // instead of the picture.
   const photoState = await storedFileState(contact.photo);
 
+  const isSupplier = contact.kind === 'supplier';
+  const listHref = isSupplier ? '/suppliers' : '/contacts';
+  const otherKind = isSupplier ? 'lead' : 'supplier';
+
   return (
     <div className="max-w-3xl mx-auto">
       <Link
-        href="/contacts"
+        href={listHref}
         className="inline-flex items-center min-h-11 -ml-1 px-1 text-sm text-neutral-500 hover:text-brand-700 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
       >
-        ← Contacts
+        ← {isSupplier ? 'Suppliers' : 'Leads'}
       </Link>
 
       <PageHeader
         title={contact.name}
-        subtitle={[contactRoleLabel(contact.role), contact.company]
+        subtitle={[contactKindLabel(contact.kind), contactRoleLabel(contact.role), contact.company]
           .filter(Boolean)
-          .join(' · ') || 'No company recorded'}
+          .join(' · ')}
         actions={
           <Link href={`/contacts/${contact.id}/edit`} className="hidden md:inline-flex">
             <Button variant="secondary">Edit</Button>
@@ -89,6 +98,91 @@ export default async function ContactDetailPage({ params }: { params: Promise<{ 
         }
       />
 
+
+      {/* Where this person stands. Two questions and one correction: have we
+          got back to them, are they a customer yet, and are they even the kind
+          of person we filed them as. */}
+      <Card className="mb-5">
+        <CardBody>
+          <SectionLabel>Where this stands</SectionLabel>
+          <div className="flex flex-wrap items-start gap-x-8 gap-y-4">
+            {!isSupplier && (
+              <div>
+                <div className="text-sm text-neutral-500">Contacted</div>
+                <div className="mt-0.5 flex flex-wrap items-center gap-2">
+                  <ContactedBox
+                    id={contact.id}
+                    name={contact.name}
+                    contactedAt={contact.contactedAt}
+                    variant="chip"
+                  />
+                  <span className="text-[15px] text-neutral-900 tabular-nums">
+                    {contact.contactedAt ? (
+                      fmtDateTimeLux(contact.contactedAt)
+                    ) : (
+                      <span className="text-neutral-500">Nobody has answered them yet</span>
+                    )}
+                  </span>
+                </div>
+              </div>
+            )}
+
+            {!isSupplier && (
+              <div>
+                <div className="text-sm text-neutral-500">Client</div>
+                <div className="mt-0.5 flex flex-wrap items-center gap-2">
+                  {contact.convertedToClient ? (
+                    <>
+                      <span className="text-[15px] text-neutral-900">
+                        {contact.convertedToClient.name}
+                      </span>
+                      <Link
+                        href={`/clients/${contact.convertedToClient.id}/edit`}
+                        className="inline-flex min-h-11 items-center rounded text-sm font-medium text-brand-700 underline decoration-brand-300 underline-offset-4 hover:decoration-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                      >
+                        Open the client →
+                      </Link>
+                    </>
+                  ) : (
+                    <>
+                      <MakeClientButton
+                        id={contact.id}
+                        name={contact.name}
+                        clientId={null}
+                        variant="chip"
+                      />
+                      <span className="text-sm text-neutral-500 max-w-prose">
+                        Links the client they already are, if that e-mail has bought before.
+                      </span>
+                    </>
+                  )}
+                </div>
+              </div>
+            )}
+
+            <div>
+              <div className="text-sm text-neutral-500">What they are to us</div>
+              <div className="mt-0.5 flex flex-wrap items-center gap-2">
+                <span className="text-[15px] text-neutral-900">
+                  {contactKindLabel(contact.kind)}
+                </span>
+                <form action={setContactKind}>
+                  <input type="hidden" name="id" value={contact.id} />
+                  <input type="hidden" name="kind" value={otherKind} />
+                  <SubmitButton
+                    variant="secondary"
+                    size="md"
+                    pendingLabel="Moving…"
+                    className="whitespace-nowrap"
+                  >
+                    Move to {contactKindLabel(otherKind)}s
+                  </SubmitButton>
+                </form>
+              </div>
+            </div>
+          </div>
+        </CardBody>
+      </Card>
 
       <Card className="mb-5">
         <CardBody>
@@ -128,16 +222,21 @@ export default async function ContactDetailPage({ params }: { params: Promise<{ 
               {contact.owner ?? <span className="text-neutral-500">Not recorded</span>}
             </Field>
             <Field label="Language">{LANG_LABEL[contact.lang] ?? contact.lang}</Field>
-            <Field label="Sales lead">
+            <Field label="Where they are">
+              {[contact.city, contact.country].filter(Boolean).join(', ') || (
+                <span className="text-neutral-500">Not recorded</span>
+              )}
+            </Field>
+            <Field label="Campaign record">
               {contact.lead ? (
                 <Link
-                  href={`/leads/${contact.lead.id}`}
+                  href={`/admin/lead-archive/${contact.lead.id}`}
                   className="text-brand-700 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 rounded"
                 >
-                  {contact.lead.venue ?? contact.lead.name} →
+                  The lead row they came from →
                 </Link>
               ) : (
-                <span className="text-neutral-500">Not a lead — this is a contact only</span>
+                <span className="text-neutral-500">None — they were never a campaign lead</span>
               )}
             </Field>
           </dl>
@@ -293,7 +392,10 @@ export default async function ContactDetailPage({ params }: { params: Promise<{ 
         </CardBody>
       </Card>
 
-      <MobilePrimaryAction href={`/contacts/${contact.id}/edit`} label="Edit contact" />
+      <MobilePrimaryAction
+        href={`/contacts/${contact.id}/edit`}
+        label={isSupplier ? 'Edit supplier' : 'Edit lead'}
+      />
     </div>
   );
 }

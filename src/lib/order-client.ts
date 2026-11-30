@@ -360,6 +360,161 @@ export async function linkOrderToClient(
   };
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// A person we are working becomes a person we invoice.
+//
+// Same three rules as an order, for the same reasons: the match is on the
+// e-mail and never on the name; an existing client is filled in where it is
+// blank and never overwritten; and a contact that already carries a client is
+// left alone, so tapping "Make a client" twice cannot mint a second account.
+//
+// What it does NOT do is touch the person's own row beyond the link. A
+// contact who became a client is still the contact — the business card, the
+// consent note and the tasks are the record of how the sale happened.
+// ─────────────────────────────────────────────────────────────────────────────
+
+export type ContactClientResult = {
+  contactId: string;
+  clientId: string;
+  clientName: string;
+  /** A brand-new Client row was created. */
+  clientCreated: boolean;
+  /** The contact already carried this client — nothing was written. */
+  alreadyLinked: boolean;
+  /** Names of the previously-empty client fields filled from the contact. */
+  filledClientFields: string[];
+};
+
+export async function linkContactToClient(
+  db: Db,
+  contactId: string,
+  opts: { now?: Date } = {},
+): Promise<ContactClientResult | null> {
+  const now = opts.now ?? new Date();
+
+  const contact = await db.contact.findUnique({
+    where: { id: contactId },
+    select: {
+      id: true,
+      name: true,
+      company: true,
+      email: true,
+      phone: true,
+      city: true,
+      country: true,
+      kind: true,
+      convertedToClientId: true,
+    },
+  });
+  if (!contact) return null;
+
+  if (contact.convertedToClientId) {
+    const client = await db.client.findUnique({
+      where: { id: contact.convertedToClientId },
+      select: { id: true, name: true },
+    });
+    if (client) {
+      return {
+        contactId: contact.id,
+        clientId: client.id,
+        clientName: client.name,
+        clientCreated: false,
+        alreadyLinked: true,
+        filledClientFields: [],
+      };
+    }
+    // The client was deleted (the FK is ON DELETE SET NULL, so this is a
+    // stale id only inside one transaction): fall through and make a new one.
+  }
+
+  const email = normaliseEmail(contact.email);
+
+  // A client with this e-mail is the same person. Archived ones count: someone
+  // who stopped buying and came back is not a second account.
+  const existing = email
+    ? await db.client.findFirst({
+        where: { email: { equals: email, mode: 'insensitive' } },
+        orderBy: [{ active: 'desc' }, { createdAt: 'asc' }],
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          phone: true,
+          city: true,
+          country: true,
+        },
+      })
+    : null;
+
+  // The name on an invoice is the business, if we know it. The person's own
+  // name is the fallback — and it is what the old lead conversion used too
+  // (`venue || name`), so the two cannot produce different accounts.
+  const clientName = (contact.company ?? '').trim() || contact.name.trim();
+
+  let clientId: string;
+  let clientCreated = false;
+  const filledClientFields: string[] = [];
+
+  if (existing) {
+    clientId = existing.id;
+    const fill: Prisma.ClientUpdateInput = {};
+    if (blank(existing.phone) && !blank(contact.phone)) {
+      fill.phone = contact.phone!.trim();
+      filledClientFields.push('phone');
+    }
+    if (blank(existing.city) && !blank(contact.city)) {
+      fill.city = contact.city!.trim();
+      filledClientFields.push('city');
+    }
+    if (blank(existing.country) && !blank(contact.country)) {
+      fill.country = contact.country!.trim();
+      filledClientFields.push('country');
+    }
+    if (filledClientFields.length) {
+      await db.client.update({ where: { id: clientId }, data: fill });
+    }
+  } else {
+    clientCreated = true;
+    const created = await db.client.create({
+      data: {
+        name: clientName,
+        email,
+        phone: blank(contact.phone) ? null : contact.phone!.trim(),
+        city: blank(contact.city) ? null : contact.city!.trim(),
+        // NOT NULL with a default: an unknown country on an invoice is
+        // Luxembourg, which is where all but a handful of these people are.
+        country: blank(contact.country) ? 'Luxembourg' : contact.country!.trim(),
+        notes: autoNote(null, `Created from ${contact.kind === 'supplier' ? 'a supplier' : 'a lead'} in People.`, now),
+      },
+      select: { id: true },
+    });
+    clientId = created.id;
+  }
+
+  // Guarded on the link still being empty, so two taps in the same second
+  // cannot each write a different client.
+  await db.contact.updateMany({
+    where: { id: contact.id, convertedToClientId: null },
+    data: { convertedToClientId: clientId },
+  });
+  // Whoever won that race is the answer, so the screen never shows a client
+  // the person is not actually pointing at.
+  const settled = await db.contact.findUnique({
+    where: { id: contact.id },
+    select: { convertedToClientId: true },
+  });
+  clientId = settled?.convertedToClientId ?? clientId;
+
+  return {
+    contactId: contact.id,
+    clientId,
+    clientName: existing ? existing.name : clientName,
+    clientCreated,
+    alreadyLinked: false,
+    filledClientFields,
+  };
+}
+
 /**
  * The manual override: attach an order to a client somebody picked by hand.
  *

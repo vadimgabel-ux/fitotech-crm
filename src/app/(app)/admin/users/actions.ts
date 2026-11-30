@@ -39,8 +39,8 @@ export async function createUser(_prev: string | null, formData: FormData) {
     },
   });
 
-  revalidatePath('/admin/users');
-  redirect('/admin/users');
+  revalidatePath('/office');
+  redirect('/office');
 }
 
 export async function updateUser(id: string, _prev: string | null, formData: FormData) {
@@ -60,8 +60,8 @@ export async function updateUser(id: string, _prev: string | null, formData: For
 
   await prisma.user.update({ where: { id }, data: patch });
 
-  revalidatePath('/admin/users');
-  redirect('/admin/users');
+  revalidatePath('/office');
+  redirect('/office');
 }
 
 export async function toggleUserActive(formData: FormData) {
@@ -71,6 +71,6 @@ export async function toggleUserActive(formData: FormData) {
   const current = await prisma.user.findUnique({ where: { id }, select: { active: true } });
   if (!current) return;
   await prisma.user.update({ where: { id }, data: { active: !current.active } });
-  revalidatePath('/admin/users');
-  redirect('/admin/users');
+  revalidatePath('/office');
+  redirect('/office');
 }

@@ -135,7 +135,7 @@ function AttentionGroup({ group }: { group: Group }) {
 
 const QUICK_ACTIONS = [
   { href: '/tasks/new', short: 'Task', long: 'New task' },
-  { href: '/contacts/new', short: 'Contact', long: 'New contact' },
+  { href: '/contacts/new', short: 'Lead', long: 'New lead' },
   { href: '/measurements/new', short: 'Reading', long: 'Record a reading' },
 ];
 
@@ -202,8 +202,11 @@ export default async function TodayPage() {
       select: { id: true, number: true, totalCents: true, client: { select: { name: true } } },
     }),
     prisma.invoice.count({ where: { status: InvoiceStatus.DRAFT } }),
-    // Archived leads are campaign residue; they never count as somebody waiting.
-    prisma.lead.count({ where: { status: 'NEW', archivedAt: null } }),
+    // Somebody waiting for an answer: a lead in People that nobody has
+    // ticked as contacted. It was `Lead.status = NEW` until leads and
+    // contacts became one person row — the cold campaign's 348 names are a
+    // closed record behind Settings and have never counted as waiting.
+    prisma.contact.count({ where: { kind: 'lead', contactedAt: null } }),
     prisma.cartridge.count({
       where: { status: 'IN_USE', firstSeenAt: { lt: cycleCutoff } },
     }),
@@ -285,8 +288,8 @@ export default async function TodayPage() {
     {
       key: 'new-leads',
       count: newLeadCount,
-      label: `new ${plural(newLeadCount, 'lead', 'leads')} nobody has answered`,
-      href: '/leads?status=NEW',
+      label: `${plural(newLeadCount, 'lead', 'leads')} nobody has answered`,
+      href: '/contacts?contacted=no',
       tone: 'calm',
       items: [],
     },

@@ -63,7 +63,9 @@ type Photo = { url: string; stored: string | null; filename: string | null; mime
 type KnownPerson = { kind: 'contact' | 'lead'; id: string; name: string; company: string | null };
 
 const personHref = (p: KnownPerson) =>
-  p.kind === 'contact' ? `/contacts/${p.id}` : `/leads/${p.id}`;
+  // A "lead" hit is a row of the cold campaign's archive, not a person in
+  // People: leads and contacts became one person row in November 2026.
+  p.kind === 'contact' ? `/contacts/${p.id}` : `/admin/lead-archive/${p.id}`;
 
 type Stage = { label: string; since: number } | null;
 

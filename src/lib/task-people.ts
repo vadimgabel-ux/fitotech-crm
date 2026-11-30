@@ -59,7 +59,10 @@ export function taskPerson(task: TaskPeopleData): TaskPerson | null {
   const chosen = first
     ? { name: first.name, href: `/contacts/${first.id}` }
     : task.lead
-      ? { name: task.lead.venue || task.lead.name, href: `/leads/${task.lead.id}` }
+      // A lead row is campaign residue now (the people moved into Contact in
+      // November 2026). The few tasks still pointing at one belong to the
+      // archive, which is where its name goes.
+      ? { name: task.lead.venue || task.lead.name, href: `/admin/lead-archive/${task.lead.id}` }
       : { name: task.client!.name, href: `/clients/${task.client!.id}/edit` };
 
   return { ...chosen, others: total - 1 };

@@ -2,7 +2,7 @@
 
 import { RouteError } from '@/components/RouteError';
 
-export default function LeadsIdErrorPage({
+export default function LeadArchiveError({
   error,
   reset,
 }: {
@@ -13,9 +13,9 @@ export default function LeadsIdErrorPage({
     <RouteError
       error={error}
       reset={reset}
-      what="this lead"
-      backHref="/leads"
-      backLabel="Back to leads"
+      what="the cold campaign archive"
+      backHref="/admin"
+      backLabel="Back to Settings"
     />
   );
 }

@@ -71,9 +71,11 @@ export default async function NewTaskPage({
       : leadRow
         ? {
             name: leadRow.venue || leadRow.name,
-            what: 'the lead',
+            // A lead row is the cold campaign's record now; the few tasks
+            // still attached to one go back to the archive.
+            what: 'the archived lead',
             leadId: leadRow.id,
-            backTo: `/leads/${leadRow.id}`,
+            backTo: `/admin/lead-archive/${leadRow.id}`,
           }
         : undefined;
 

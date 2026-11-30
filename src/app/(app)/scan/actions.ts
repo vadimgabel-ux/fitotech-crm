@@ -93,8 +93,8 @@ export async function saveScannedContact(
         ok: false,
         error:
           duplicate.kind === 'contact'
-            ? `${duplicate.name} is already a contact with that e-mail address.`
-            : `${duplicate.name} is already a lead with that e-mail address.`,
+            ? `${duplicate.name} is already in People with that e-mail address.`
+            : `${duplicate.name} was cold-mailed at that address in the old campaign.`,
         duplicate,
       };
     }
@@ -138,6 +138,7 @@ export async function saveScannedContact(
     });
 
     revalidatePath('/contacts');
+    revalidatePath('/today');
     revalidatePath('/tasks');
     if (saved.taskId) revalidatePath(`/tasks/${saved.taskId}`);
 

@@ -19,6 +19,9 @@ export default async function EditContactPage({ params }: { params: Promise<{ id
       email: true,
       phone: true,
       role: true,
+      kind: true,
+      city: true,
+      country: true,
       lang: true,
       owner: true,
       eventTag: true,
@@ -37,9 +40,9 @@ export default async function EditContactPage({ params }: { params: Promise<{ id
         href={`/contacts/${contact.id}`}
         className="inline-flex items-center min-h-11 -ml-1 px-1 text-sm text-neutral-500 hover:text-brand-700 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
       >
-        ← Back to the contact
+        ← Back to {contact.name}
       </Link>
-      <PageHeader title="Edit contact" />
+      <PageHeader title={contact.kind === 'supplier' ? 'Edit supplier' : 'Edit lead'} />
       <Card>
         <CardBody>
           <ContactForm initial={contact} roles={roles} sources={sources} />

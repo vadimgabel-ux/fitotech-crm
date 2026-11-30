@@ -193,6 +193,7 @@ model Client {
   invoices    Invoice[]
   cartridges  Cartridge[]
   convertedLeads Lead[]   @relation("LeadConvertedClient")
+  convertedContacts Contact[] @relation("ContactConvertedClient")
   orders      Order[]
   tasks       Task[]
 
@@ -653,9 +654,20 @@ model Contact {
   company   String?
   email     String?
   phone     String?
-  role      String?                       // grower | chef | restaurant | distributor | other
+  // What this person is TO US. `role` below is what they DO — the two are
+  // different questions and both are needed: a seed supplier and a chef we are
+  // selling to are both people with a company, an e-mail and a job.
+  //   lead     — a relationship we are working that has not become a client yet
+  //   supplier — somebody we buy from (role then says what they supply)
+  kind      String   @default("lead")      // lead | supplier
+  role      String?                       // grower | chef | restaurant | distributor | seeds | parts | other
   note      String?
   lang      String   @default("en")
+  // Where they are. Came in with the leads merged out of `Lead` (2026-11): a
+  // city is how the owner recognises a venue, and dropping it into `note`
+  // would have made it unsearchable and unsortable.
+  city      String?
+  country   String?
   owner     String?                       // who at Fitotech collected them
 
   // Consent. This sentence decides whether this person may be e-mailed at all
@@ -670,10 +682,23 @@ model Contact {
   photo     String?                       // stored filename of the card photo; the file itself is not in the CRM yet
   clientIp  String?                       // provenance for form submissions
 
+  // Have we got back to them? A date rather than a flag, because "when" is the
+  // question that follows "did we" — the list shows it as a tick box, the
+  // person's page shows the date.
+  contactedAt DateTime?
+
+  // The lead row this person was merged out of, when there was one — the link
+  // back to the campaign record in `Lead`. Website and card people created
+  // after the merge have none.
   leadId    String?
   lead      Lead?    @relation(fields: [leadId], references: [id], onDelete: SetNull)
 
-  sourceKey String?  @unique              // "hub:contact:<hub row id>"
+  // They became somebody we invoice. The Lead table carried exactly this field
+  // for exactly this reason; it moves here with the people.
+  convertedToClientId String?
+  convertedToClient   Client?  @relation("ContactConvertedClient", fields: [convertedToClientId], references: [id], onDelete: SetNull)
+
+  sourceKey String?  @unique              // "hub:contact:<hub row id>" | "lead:<lead id>"
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -683,6 +708,9 @@ model Contact {
   @@index([email])
   @@index([company])
   @@index([leadId])
+  @@index([kind])
+  @@index([contactedAt])
+  @@index([convertedToClientId])
 }
 
 // task ↔ contact. Explicit rather than implicit so the hub's link timestamp

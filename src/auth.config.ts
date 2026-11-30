@@ -10,6 +10,8 @@ const PROTECTED_PREFIXES = [
   '/dashboard',
   '/tasks',
   '/contacts',
+  '/suppliers',
+  '/office',
   '/scan',
   '/leads',
   '/clients',
