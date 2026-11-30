@@ -46,7 +46,10 @@ export default async function TasksPage() {
     }),
     prisma.task.findMany({
       where: { ...OFFICE_TASK_WHERE, done: false },
-      orderBy: [{ dueAt: 'asc' }],
+      // Newest first, as asked. Note what this trades away: by due date the
+      // most overdue sat at the top, which is what a to-do list usually wants.
+      // Overdue is still marked on the row, it just no longer floats.
+      orderBy: [{ createdAt: 'desc' }],
       take: 500,
       select: ROW_SELECT,
     }),
