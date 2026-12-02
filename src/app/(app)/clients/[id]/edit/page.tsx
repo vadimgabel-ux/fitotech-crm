@@ -11,7 +11,8 @@ import { ClientOrders } from './ClientOrders';
 import { ClientTasks } from './ClientTasks';
 import { ClientInvoices } from './ClientInvoices';
 import { ClientDevices } from './ClientDevices';
-import { fetchClientDevices, ownsCartridgeEquipment } from '@/lib/devices';
+import { AssignDevices } from './AssignDevices';
+import { fetchClientDevices, fetchAssignableDevices, ownsCartridgeEquipment } from '@/lib/devices';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,7 +29,12 @@ export default async function EditClientPage({
   // decides whether a cartridge panel belongs on this client's page at all.
   // `fetchClientDevices` never throws, so a dead equipment server costs this
   // page four seconds and one honest sentence, not a crash.
-  const fleet = await fetchClientDevices(client.id);
+  // The chooser's list rides along in the same wait rather than adding a
+  // second one: both go to the same host and neither throws.
+  const [fleet, assignable] = await Promise.all([
+    fetchClientDevices(client.id),
+    fetchAssignableDevices(),
+  ]);
 
   // Only the M line takes cartridges — M30 (sold as Mysti) and M60. FT-7 and
   // FT-100 are not cartridge machines, so a cartridge panel on the page of a
@@ -110,6 +116,11 @@ export default async function EditClientPage({
           Section order is a judgement, not a constraint — it is cheap to
           change and this comment is the argument to argue with. */}
       <ClientDevices result={fleet} />
+      {/* No chooser when the equipment server did not answer: the panel above
+          already says why, and an empty list would read as "no modules exist". */}
+      {assignable.ok && (
+        <AssignDevices clientId={client.id} clientName={client.name} devices={assignable.devices} />
+      )}
       {showCartridges && <CartridgeBalance clientId={client.id} />}
       <ClientOrders clientId={client.id} />
       <ClientInvoices clientId={client.id} />

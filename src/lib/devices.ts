@@ -265,6 +265,77 @@ export async function setEquipmentClientLink(
   return { ok: false, message: failureMessage(r.failure, 'message' in r ? r.message : undefined) };
 }
 
+/** One row of the "assign equipment" chooser: a module and who has it now. */
+export type AssignableDevice = {
+  id: number;
+  serial: string;
+  name: string;
+  model: string;
+  location: string | null;
+  online: boolean;
+  /** null = not assigned to anybody. */
+  client: { id: number; company: string | null; crm_client_id: string | null } | null;
+};
+
+/**
+ * Every module the equipment server will let this CRM assign, with its
+ * current owner. Hespera's Cloud9 units are not in the list — the equipment
+ * server leaves them out, they are another company's.
+ */
+export async function fetchAssignableDevices(): Promise<
+  FleetResult<{ devices: AssignableDevice[] }>
+> {
+  const r = await get<{ devices?: AssignableDevice[] }>('/api/external/devices');
+  if (!r.ok) return r;
+  return { ok: true, devices: Array.isArray(r.data.devices) ? r.data.devices : [] };
+}
+
+/**
+ * Hand module `deviceId` to a CRM client, or take it back when `owner` is
+ * null.
+ *
+ * The equipment server finds its own record for that CRM client — by the
+ * link, then by e-mail — and creates one if there is none, so a webshop buyer
+ * who became a client five minutes ago can be given a module without anybody
+ * opening the equipment app. It never e-mails the customer; access to the app
+ * is sent from the app, on purpose.
+ */
+export async function setDeviceOwner(
+  deviceId: number,
+  owner: {
+    crmClientId: string;
+    name: string;
+    email?: string | null;
+    phone?: string | null;
+    address?: string | null;
+  } | null,
+): Promise<
+  | { ok: true; created: boolean; movedFrom: string | null }
+  | { ok: false; message: string }
+> {
+  const body = owner
+    ? {
+        crm_client_id: owner.crmClientId,
+        name: owner.name,
+        email: owner.email ?? '',
+        phone: owner.phone ?? '',
+        address: owner.address ?? '',
+      }
+    : { crm_client_id: null };
+  const r = await post<{
+    created?: boolean;
+    moved_from?: { company: string | null } | null;
+  }>(`/api/external/devices/${deviceId}/owner`, 'PUT', body);
+  if (r.ok) {
+    return {
+      ok: true,
+      created: !!r.data.created,
+      movedFrom: r.data.moved_from ? r.data.moved_from.company || 'another client' : null,
+    };
+  }
+  return { ok: false, message: failureMessage(r.failure, 'message' in r ? r.message : undefined) };
+}
+
 // ── Which equipment takes cartridges ─────────────────────────────────
 //
 // Only the M line does: M30 (sold as Mysti) and M60. FT-7 and FT-100 are
