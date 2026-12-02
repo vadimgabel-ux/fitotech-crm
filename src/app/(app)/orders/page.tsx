@@ -206,7 +206,15 @@ export default async function OrdersPage({
                     </div>
 
                     <div className="mt-1.5 sm:mt-0 sm:flex-1 min-w-0">
-                      <div className="text-neutral-800 truncate">{o.customerName}</div>
+                      <div className="text-neutral-800 truncate">
+                        {o.customerName}
+                        {o.deviceName ? (
+                          <span className="ml-2 inline-flex items-center rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-medium text-brand-700 align-middle">
+                            {o.deviceName}
+                            {o.deviceClient ? ` · ${o.deviceClient}` : ''}
+                          </span>
+                        ) : null}
+                      </div>
                       <div className="text-xs text-neutral-500 truncate">
                         {itemsSummary(o.items)}
                       </div>

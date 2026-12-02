@@ -845,6 +845,15 @@ model Order {
   trackingNumber     String?
   carrier            String?
 
+  // The module the order was placed from, when the buyer came in through an
+  // M30's QR page ("Buy cartridges" on the kiosk). A snapshot taken by the shop
+  // at checkout — deviceId is the equipment app's own id (app.fitotech.lu),
+  // deviceClient the owner as that app names them. Not a FK to anything here:
+  // modules live in the equipment app, and the names may change there later.
+  deviceId           Int?
+  deviceName         String?
+  deviceClient       String?
+
   // Filled in by step 2 of the plan (match a webshop buyer to a billing Client).
   // Nullable and SetNull on purpose: an order must survive its client being removed.
   clientId           String?
@@ -859,6 +868,7 @@ model Order {
   @@index([placedAt])
   @@index([customerEmail])
   @@index([clientId])
+  @@index([deviceId])
 }
 
 // One line of an order. The site's order_items rows have no stable id, so an

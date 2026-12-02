@@ -82,6 +82,9 @@ const ORDER_ALIASES: Record<string, string> = {
   revolut_checkout_url: 'revolutCheckoutUrl',
   client_ip: 'clientIp',
   created_at: 'placedAt',
+  device_id: 'deviceId',
+  device_name: 'deviceName',
+  device_client: 'deviceClient',
   placed_at: 'placedAt',
   paid_at: 'paidAt',
   order_items: 'items',
@@ -158,6 +161,12 @@ const orderSchema = z.object({
   placedAt: z.string().trim().optional(),
   paidAt: z.string().trim().optional().nullable(),
 
+  // The M30 the order was placed from (QR page → shop). Absent for an
+  // ordinary web order.
+  deviceId: z.number().int().min(1).optional().nullable(),
+  deviceName: str(120).optional().nullable(),
+  deviceClient: str(200).optional().nullable(),
+
   items: z.array(itemSchema).max(200).optional(),
 });
 
@@ -232,6 +241,15 @@ export async function POST(req: Request) {
     clientIp: nullable(d.clientIp),
     revolutOrderId: nullable(d.revolutOrderId),
     revolutCheckoutUrl: nullable(d.revolutCheckoutUrl),
+    // Only written when the shop sends a module. A later push that omits it
+    // (an older shop build, a hand-made catch-up) must not erase the origin.
+    ...(nullable(d.deviceName)
+      ? {
+          deviceId: d.deviceId ?? null,
+          deviceName: nullable(d.deviceName),
+          deviceClient: nullable(d.deviceClient),
+        }
+      : {}),
   };
 
   const itemRows = (d.items ?? []).map((it, i) => ({

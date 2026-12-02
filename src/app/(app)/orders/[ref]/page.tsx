@@ -362,6 +362,23 @@ export default async function OrderDetailPage({
               Ordered in {order.language.toUpperCase()}
               {order.clientIp ? ` · ${order.clientIp}` : ''}
             </div>
+            {order.deviceName && (
+              <div className="mt-4 rounded-xl border border-brand-100 bg-brand-50 px-3.5 py-3">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-brand-700">
+                  Bought from a module
+                </div>
+                <div className="mt-0.5 text-[15px] font-medium text-neutral-900">
+                  {order.deviceName}
+                  {order.deviceClient ? (
+                    <span className="font-normal text-neutral-600"> · {order.deviceClient}</span>
+                  ) : null}
+                </div>
+                <div className="mt-0.5 text-xs text-neutral-500">
+                  Placed from the QR page of this M30 — the owner shown is the one the module is
+                  bound to in the equipment app.
+                </div>
+              </div>
+            )}
           </CardBody>
         </Card>
       </div>
