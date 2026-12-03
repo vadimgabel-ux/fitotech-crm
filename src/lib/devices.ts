@@ -346,6 +346,16 @@ export async function setDeviceOwner(
 // Model strings as the equipment server stores them in `devices.model`,
 // lower-cased on comparison because they are written by firmware headers
 // and by hand in the admin screen, and both have been inconsistent.
+/**
+ * A module's model as people say it. The equipment server still calls the M30
+ * "Mysti" internally (it is a key there, tied to firmware), and nobody in the
+ * office or among the clients uses that word — so it never reaches a screen.
+ */
+export function modelLabel(model: string | null | undefined): string {
+  const m = String(model ?? '');
+  return m.toLowerCase() === 'mysti' ? 'M30' : m;
+}
+
 const CARTRIDGE_MODELS = new Set(['m30', 'm60', 'mysti']);
 
 /** Does this client own at least one cartridge-fed module? */

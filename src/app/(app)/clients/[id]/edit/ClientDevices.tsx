@@ -19,6 +19,7 @@ import { fmtDateTimeLux } from '@/lib/date';
 import {
   failureMessage,
   deviceAppUrl,
+  modelLabel,
   parseFleetTimestamp,
   type FleetDevice,
   type FleetSlot,
@@ -114,7 +115,7 @@ export function ClientDevices({
                 <StatusBadge device={d} />
               </div>
               <div className="mt-1 text-xs text-neutral-500">
-                {[d.model, d.location, `Firmware ${d.firmware_ver ?? '—'}`]
+                {[modelLabel(d.model), d.location, `Firmware ${d.firmware_ver ?? '—'}`]
                   .filter(Boolean)
                   .join(' · ')}
               </div>
@@ -162,7 +163,7 @@ export function ClientDevices({
                 </a>
                 <div className="text-xs font-normal text-neutral-500 tabular-nums">{d.serial}</div>
               </td>
-              <td className="px-4 py-2.5 text-neutral-700">{d.model}</td>
+              <td className="px-4 py-2.5 text-neutral-700">{modelLabel(d.model)}</td>
               <td className="px-4 py-2.5 text-neutral-700">{d.location || '—'}</td>
               <td className="px-4 py-2.5">
                 <StatusBadge device={d} />
