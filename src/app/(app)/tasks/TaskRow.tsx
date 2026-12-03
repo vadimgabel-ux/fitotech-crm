@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { cn } from '@/lib/cn';
 import { fmtDueDayLux, fmtTimeLux } from '@/lib/date';
 import { taskPerson, type TaskPeopleData } from '@/lib/task-people';
+import { isOverdueTask } from '@/lib/task-views';
 import { ToggleDoneButton } from './ToggleDoneButton';
 
 export type TaskRowData = TaskPeopleData & {
@@ -47,8 +48,10 @@ export function dueLabel(dueAt: Date, allDay: boolean, now: Date) {
   return allDay ? day : `${day} · ${fmtTimeLux(dueAt)}`;
 }
 
-export function isOverdue(task: { dueAt: Date | null; done: boolean }, now: Date) {
-  return !task.done && !!task.dueAt && task.dueAt.getTime() < now.getTime();
+// An all-day task is overdue from the morning after its day, not from 00:00 on
+// the day itself (which is what its stored instant would say).
+export function isOverdue(task: { dueAt: Date | null; done: boolean; allDay?: boolean }, now: Date) {
+  return isOverdueTask(task, now);
 }
 
 export function TaskRow({

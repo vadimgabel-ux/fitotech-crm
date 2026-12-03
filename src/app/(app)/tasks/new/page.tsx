@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { prisma } from '@/lib/prisma';
 import { Card, CardBody } from '@/components/ui/Card';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -8,7 +8,7 @@ import { TaskForm, type TaskFormFor } from '../TaskForm';
 
 export const dynamic = 'force-dynamic';
 
-// /tasks/new                — a task on its own
+// /tasks/new                — a task on its own: opens the add row on /tasks
 // /tasks/new?parent=<id>    — a step under another task
 // /tasks/new?client=<id>    — a task for a client, started from their page
 // /tasks/new?contact=<id>   — the same for a contact
@@ -23,6 +23,11 @@ export default async function NewTaskPage({
   searchParams: Promise<{ parent?: string; client?: string; contact?: string; lead?: string }>;
 }) {
   const { parent, client, contact, lead } = await searchParams;
+
+  // A task of its own is typed straight into the list now. The form stays for
+  // the cases that need a context the list cannot guess: a step under a given
+  // task, or a task started from a person's page.
+  if (!parent && !client && !contact && !lead) redirect('/tasks?new=1');
 
   const [groups, users, parentTask, clientRow, contactRow, leadRow] = await Promise.all([
     prisma.taskGroup.findMany({
