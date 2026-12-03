@@ -14,7 +14,7 @@
 // ─────────────────────────────────────────────────────────────────────
 
 import { randomBytes } from 'node:crypto';
-import { mkdir, readdir, stat, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { storedFilePath, uploadDir } from '@/lib/uploads';
 
@@ -76,54 +76,14 @@ export const cardPhotoExists = async (stored: string): Promise<boolean> =>
   (await cardPhotoSize(stored)) !== null;
 
 /**
- * Photos that were taken and then abandoned — somebody snapped a card and
- * walked away without saving — are swept here, as the hub swept them, on the
- * rare call that writes a new one. Only `card-` files older than a day are
- * considered, and only ones nothing in the database points at.
+ * Nothing here deletes a photo, and nothing should.
  *
- * `isReferenced` is handed every candidate at once, so the caller can ask the
- * database a single question.
+ * The hub had a sweeper that removed `card-` files older than a day which it
+ * judged abandoned. On 3 December 2026 we found seven of its nine saved card
+ * photos gone: the database named the file, the disk did not have it. A
+ * photograph of somebody's business card cannot be taken again, and a file
+ * nobody points at costs 80 KB to keep.
+ *
+ * If orphans ever need attention, list them for a person. Nothing on a
+ * schedule may unlink.
  */
-export async function sweepAbandonedCardPhotos(
-  isReferenced: (names: string[]) => Promise<Set<string>>,
-): Promise<number> {
-  const dir = uploadDir();
-  if (!dir) return 0;
-
-  const cutoff = Date.now() - 24 * 3600 * 1000;
-  let names: string[];
-  try {
-    names = await readdir(dir);
-  } catch {
-    return 0;
-  }
-
-  const stale: string[] = [];
-  for (const name of names) {
-    if (!CARD_PHOTO_NAME.test(name)) continue;
-    const full = storedFilePath(name);
-    if (!full) continue;
-    try {
-      if ((await stat(full)).mtimeMs > cutoff) continue;
-    } catch {
-      continue;
-    }
-    stale.push(name);
-  }
-  if (!stale.length) return 0;
-
-  const keep = await isReferenced(stale);
-  let removed = 0;
-  for (const name of stale) {
-    if (keep.has(name)) continue;
-    const full = storedFilePath(name);
-    if (!full) continue;
-    try {
-      await unlink(full);
-      removed += 1;
-    } catch {
-      // A file that will not delete is not worth failing an upload over.
-    }
-  }
-  return removed;
-}

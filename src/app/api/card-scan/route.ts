@@ -28,7 +28,7 @@ import {
   type CardFields,
 } from '@/lib/card-scan';
 import { findByEmail } from '@/lib/card-contacts';
-import { cardPhotoName, sweepAbandonedCardPhotos, writeCardPhoto } from '@/lib/card-photo';
+import { cardPhotoName, writeCardPhoto } from '@/lib/card-photo';
 
 export const dynamic = 'force-dynamic';
 
@@ -93,22 +93,6 @@ export async function POST(req: Request) {
   // Keep the photo whatever happened above.
   const photo = await writeCardPhoto(cardPhotoName(mime), bytes);
 
-  if (photo) {
-    void sweepAbandonedCardPhotos(async (names) => {
-      const [contacts, attachments] = await Promise.all([
-        prisma.contact.findMany({ where: { photo: { in: names } }, select: { photo: true } }),
-        prisma.taskAttachment.findMany({
-          where: { stored: { in: names } },
-          select: { stored: true },
-        }),
-      ]);
-      return new Set(
-        [...contacts.map((c) => c.photo), ...attachments.map((a) => a.stored)].filter(
-          (n): n is string => Boolean(n),
-        ),
-      );
-    }).catch((e) => console.error('[card-scan] sweep:', e instanceof Error ? e.message : e));
-  }
 
   const duplicate = fields?.email ? await findByEmail(fields.email) : null;
 
