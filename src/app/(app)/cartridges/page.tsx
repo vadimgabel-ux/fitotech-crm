@@ -391,7 +391,7 @@ export default async function CartridgesHubPage({
                   step="1"
                   min="1"
                   max="256"
-                  defaultValue="2"
+                  defaultValue="1"
                   required
                   className="tabular-nums"
                 />

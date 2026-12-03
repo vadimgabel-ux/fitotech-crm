@@ -21,11 +21,18 @@ import { spawn } from 'node:child_process';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
+import sharp from 'sharp';
 import { prisma } from '@/lib/prisma';
 import { requireUser } from '@/lib/session';
 import { verifyPrintSig } from '@/lib/print-sign';
 import { notFound } from 'next/navigation';
 import { StickerTape, type StickerInput } from '../stickers.pdf/pdf-doc';
+
+// Лимит для режима ?all=1 — 32 картриджа в одной непрерывной ленте.
+// Технически памяти хватает и на больше (sharp обрабатывает поштучно), но
+// 32×24мм = 77см ленты на один print job — визуально уже многовато резать
+// руками. Партии крупнее имеет смысл печатать чанками.
+const MAX_STICKERS_PER_TAPE = 32;
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -60,6 +67,78 @@ async function pdfToPng(pdfBuf: Buffer): Promise<Buffer> {
     });
     const png = await fs.readFile(outPath);
     return png;
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true }).catch(() => {});
+  }
+}
+
+// Ленточный режим для ?all=1. Рендерим многостраничный PDF в N отдельных
+// PNG через gs, затем вертикально склеиваем их sharp'ом в один длинный PNG
+// одной шириной. Brother PT-P700 печатает это как один непрерывный кусок
+// 24-мм ленты — одно lpr-задание, один диалог macOS. Пользователь режет
+// между наклейками руками. Это и устраняет гонку LaunchServices с
+// 6-секундным pacing'ом, из-за которой 1 из N печатей терялась. */
+async function pdfAllPagesToStackedPng(
+  pdfBuf: Buffer,
+  pageCount: number,
+): Promise<Buffer> {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'sticker-tape-'));
+  const pdfPath = path.join(dir, 'in.pdf');
+  const outPattern = path.join(dir, 'page-%03d.png');
+  try {
+    await fs.writeFile(pdfPath, pdfBuf);
+    await new Promise<void>((resolve, reject) => {
+      const child = spawn('gs', [
+        '-dNOPAUSE', '-dBATCH', '-dSAFER', '-q',
+        '-sDEVICE=png16m',
+        '-r340',
+        `-sOutputFile=${outPattern}`,
+        pdfPath,
+      ]);
+      let stderr = '';
+      child.stderr.on('data', (d: Buffer) => { stderr += d.toString(); });
+      child.on('error', reject);
+      child.on('close', (code) => {
+        if (code !== 0) reject(new Error(`gs exited ${code}: ${stderr}`));
+        else resolve();
+      });
+    });
+
+    // Собираем PNG-страницы в память по порядку (gs нумерует с 1).
+    const pageBuffers: Buffer[] = [];
+    const metas: { width: number; height: number }[] = [];
+    for (let i = 1; i <= pageCount; i++) {
+      const p = path.join(dir, `page-${String(i).padStart(3, '0')}.png`);
+      const buf = await fs.readFile(p);
+      pageBuffers.push(buf);
+      const m = await sharp(buf).metadata();
+      metas.push({ width: m.width ?? 0, height: m.height ?? 0 });
+    }
+
+    // Все страницы одной ширины (один формат ленты), но берём max на случай
+    // разнобоя (например, legacy ArUco + новый Code128 вперемешку в одном
+    // батче — пока такого нет, но пусть не падает).
+    const canvasWidth = Math.max(...metas.map((m) => m.width));
+    const canvasHeight = metas.reduce((s, m) => s + m.height, 0);
+
+    const composite = pageBuffers.map((buf, i) => {
+      const top = metas.slice(0, i).reduce((s, m) => s + m.height, 0);
+      return { input: buf, top, left: 0 };
+    });
+
+    const combined = await sharp({
+      create: {
+        width: canvasWidth,
+        height: canvasHeight,
+        channels: 3,
+        background: { r: 255, g: 255, b: 255 },
+      },
+    })
+      .composite(composite)
+      .png()
+      .toBuffer();
+
+    return combined;
   } finally {
     await fs.rm(dir, { recursive: true, force: true }).catch(() => {});
   }
@@ -145,6 +224,29 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
 
   if (cartridges.length === 0) {
     return new Response('No cartridges with marker images', { status: 404 });
+  }
+
+  // Режим «всё в одну ленту»: один HTTP-запрос, один print job в PT-P700,
+  // один диалог macOS. Применяется кнопкой «Print tape» на странице батча.
+  const allFlag = url.searchParams.get('all') === '1';
+  if (allFlag) {
+    if (cartridges.length > MAX_STICKERS_PER_TAPE) {
+      return new Response(
+        `all=1 supports up to ${MAX_STICKERS_PER_TAPE} cartridges in one tape; this batch has ${cartridges.length}. Print in chunks via cart= instead.`,
+        { status: 400 },
+      );
+    }
+    const pdfBuf = await renderToBuffer(StickerTape({ cartridges }));
+    const pngBuf = await pdfAllPagesToStackedPng(
+      Buffer.from(pdfBuf as unknown as ArrayBuffer),
+      cartridges.length,
+    );
+    return new Response(pngBuf as unknown as BodyInit, {
+      headers: {
+        'Content-Type': 'image/png',
+        'Cache-Control': 'private, no-store',
+      },
+    });
   }
 
   const cartParam = url.searchParams.get('cart');

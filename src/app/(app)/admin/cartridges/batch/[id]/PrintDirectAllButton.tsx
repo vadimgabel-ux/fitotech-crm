@@ -2,15 +2,16 @@
 
 import { useState } from 'react';
 
-// Opens N fitotech-print:// URLs in sequence, one per cartridge in the batch.
-// PrintLabel.app on Mac processes each invocation independently, curling the
-// per-cartridge PNG and lpr'ing it to Brother PT-P700. Without this, the user
-// had to print each cartridge individually, and operators were duplicating
-// sticker #0 onto every cartridge — breaking ArUco uniqueness in the field.
+// Один fitotech-print:// на всю партию. Сервер склеивает N наклеек в одну
+// непрерывную PNG-ленту, PrintLabel.app на Mac'е делает ровно одно lpr в
+// Brother PT-P700 — один print job, один диалог LaunchServices, никакой
+// гонки «Mac проглотил 1 из 4 вызовов». Операционист режет 24-мм ленту
+// руками между наклейками (24 мм / штука).
 //
-// signedBaseUrl already carries sig=&exp= for the batch; we append &cart=N
-// per iteration. The base64url-encoded fitotech-print:// URL is what
-// PrintLabel.app on the Mac expects (see /tmp/print-label.applescript).
+// Было (до 2026-12-03): N независимых fitotech-print:// вызовов с pacing'ом
+// 6 сек между каждым. Даже с задержкой LaunchServices схлопывал иногда один
+// вызов из четырёх, и ArUco-пара терялась физически. Плюс каждый вызов —
+// отдельный диалог на разрешение открыть custom URL scheme.
 export function PrintDirectAllButton({
   signedBaseUrl,
   count,
@@ -19,57 +20,48 @@ export function PrintDirectAllButton({
   count: number;
 }) {
   const [busy, setBusy] = useState(false);
-  const [progress, setProgress] = useState(0);
 
   const handle = () => {
     if (busy) return;
     setBusy(true);
-    setProgress(0);
-    let i = 0;
-    const tick = () => {
-      const sep = signedBaseUrl.includes('?') ? '&' : '?';
-      const urlForCart = `${signedBaseUrl}${sep}cart=${i}`;
-      const href = `fitotech-print://${toBase64Url(urlForCart)}`;
-      // Anchor-click is the most reliable cross-browser way to invoke a
-      // custom URL scheme (location.href works in Safari but not always in
-      // Chrome inside the same gesture).
-      const a = document.createElement('a');
-      a.href = href;
-      a.style.display = 'none';
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setProgress(i + 1);
-      i += 1;
-      if (i < count) {
-        // 6s pacing (было 4s → 3 из 4 всё равно доходили). macOS LaunchServices
-        // агрессивно схлопывает повторные вызовы одной custom-URL-схемы, если
-        // предыдущий invocation ещё висит. Brother PT-P700 физически печатает
-        // 24-мм ленту ~4 сек с cut'ом, плюс сеть — 6 сек надёжно.
-        setTimeout(tick, 6000);
-      } else {
-        setTimeout(() => { setBusy(false); setProgress(0); }, 1500);
-      }
-    };
-    tick();
+    // Единственный вызов: сервер отдаст одну длинную PNG на всю партию.
+    const sep = signedBaseUrl.includes('?') ? '&' : '?';
+    const tapeUrl = `${signedBaseUrl}${sep}all=1`;
+    const href = `fitotech-print://${toBase64Url(tapeUrl)}`;
+    const a = document.createElement('a');
+    a.href = href;
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    // Отпускаем кнопку через небольшой интервал, чтобы не словить
+    // повторный тап пока PrintLabel.app тянет PNG.
+    setTimeout(() => setBusy(false), 1500);
   };
 
   const label = busy
-    ? `Печатаем ${progress}/${count}…`
+    ? 'Sending to printer…'
     : count === 1
       ? '⚡ Print direct'
-      : `⚡ Print all (${count})`;
+      : `⚡ Print tape (${count})`;
 
   return (
-    <button
-      type="button"
-      onClick={handle}
-      disabled={busy}
-      className="inline-flex items-center gap-2 rounded-lg bg-brand-700 px-4 min-h-11 text-sm font-semibold text-white hover:bg-brand-800 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"
-      title="Prints straight to the Brother PT-P700 with no dialog. Needs PrintLabel.app installed."
-    >
-      {label}
-    </button>
+    <div className="flex flex-col items-start gap-1">
+      <button
+        type="button"
+        onClick={handle}
+        disabled={busy}
+        className="inline-flex items-center gap-2 rounded-lg bg-brand-700 px-4 min-h-11 text-sm font-semibold text-white hover:bg-brand-800 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"
+        title="Один print job на всю партию — одной 24-мм лентой. Резать между стикерами вручную."
+      >
+        {label}
+      </button>
+      {count > 1 && (
+        <p className="max-w-xs text-xs text-gray-500">
+          Goes as one tape {Math.round(count * 24)} mm long — cut between stickers by hand.
+        </p>
+      )}
+    </div>
   );
 }
 

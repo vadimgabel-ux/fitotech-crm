@@ -85,11 +85,46 @@ export default async function EditClientPage({
           </>
         }
       />
-      <Card>
-        <CardBody>
-          <ClientForm initial={initial} />
-        </CardBody>
-      </Card>
+      {/* Контактные данные спрятаны под <details> и собираются по месту
+          автоматически, когда их нужно поправить. На повседневной работе ты
+          заходишь в клиента смотреть «что у него стоит и что растёт», а не
+          перечитывать его почтовый индекс. Сводка в summary показывает, что
+          поля заполнены — чтобы было видно глазом, что исправлять, не
+          раскрывая. open-state хранится локально в браузере сессии (details
+          запоминает через state, но между навигациями — нет; это ок, заход
+          на клиента всегда начинается с краткого экрана). */}
+      <details className="group mt-4">
+        <summary className="flex cursor-pointer list-none items-center justify-between rounded-2xl border border-gray-200 bg-white px-4 py-3 text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 [&::-webkit-details-marker]:hidden">
+          <span className="flex min-w-0 flex-1 items-baseline gap-3">
+            <span className="font-display font-semibold text-gray-900">Contact details</span>
+            <span className="truncate text-xs text-gray-500">
+              {[
+                client.email,
+                client.phone,
+                [client.postalCode, client.city].filter(Boolean).join(' '),
+                client.vatNumber,
+              ]
+                .filter(Boolean)
+                .join(' · ') || 'empty — click to fill'}
+            </span>
+          </span>
+          <svg
+            className="h-4 w-4 shrink-0 text-gray-400 transition-transform group-open:rotate-180"
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            aria-hidden="true"
+          >
+            <path d="M5 8l5 5 5-5" />
+          </svg>
+        </summary>
+        <Card className="mt-2">
+          <CardBody>
+            <ClientForm initial={initial} />
+          </CardBody>
+        </Card>
+      </details>
       {/* ONE SCREEN ABOUT THIS PERSON, in three blocks of two:
             WHAT THEY HAVE  — installations, then the cartridges that feed them
             WHAT WE BILLED  — webshop orders, then invoices
