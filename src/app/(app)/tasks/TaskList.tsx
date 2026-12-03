@@ -32,6 +32,20 @@ import { TaskPanel } from './TaskPanel';
 
 const GRACE_MS = 3000;
 const NET = 'No answer from the server. Check your connection and try again.';
+const STALE =
+  'This page was open while the app was updated, so the server no longer knows what it is asking for. Reload and it will work.';
+
+/**
+ * A deploy gives every server action a new id, and a page that was already
+ * open keeps asking for the old one — Next answers "Failed to find Server
+ * Action". It looks exactly like a network failure to the browser, so without
+ * this the message sends somebody to check their wifi when the fix is a
+ * reload. Seen for real: a task typed on a phone minutes after a deploy.
+ */
+function failureText(e: unknown): string {
+  const m = e instanceof Error ? e.message : '';
+  return /Failed to find Server Action|older or newer deployment/i.test(m) ? STALE : m || NET;
+}
 const DRAFT = '__draft';
 
 type Notice = { id: number; text: string; retry?: () => void };
@@ -180,8 +194,8 @@ export function TaskList({
   async function call<T extends object>(fn: () => Promise<Res<T>>): Promise<Res<T>> {
     try {
       return await fn();
-    } catch {
-      return { ok: false, error: NET };
+    } catch (e) {
+      return { ok: false, error: failureText(e) };
     }
   }
 
@@ -392,7 +406,7 @@ export function TaskList({
         ),
       );
     }).catch((e: unknown) => {
-      update(k, { done: before.done, doneAt: before.doneAt, lingering: false, err: `Not saved. ${e instanceof Error ? e.message : NET}` });
+      update(k, { done: before.done, doneAt: before.doneAt, lingering: false, err: `Not saved. ${failureText(e)}` });
     });
   }
 
@@ -434,7 +448,7 @@ export function TaskList({
           });
         }
       })
-      .catch((e: unknown) => undo(e instanceof Error ? e.message : NET));
+      .catch((e: unknown) => undo(failureText(e)));
   }
 
   // ── Adding ────────────────────────────────────────────────────────────────
@@ -487,7 +501,7 @@ export function TaskList({
       (e: unknown) => {
         creating.current.delete(k);
         setItems((prev) => prev.filter((i) => i.k !== k));
-        const why = e instanceof Error ? e.message : NET;
+        const why = failureText(e);
         addNotice(`“${text}” was not added. ${why}`, () => addTask(text, parent && get(parent.k) ? parent.k : null, dueOverride));
       },
     );
@@ -610,7 +624,7 @@ export function TaskList({
         );
         addNotice(`${what} was not saved, so the old order is back. ${res.error}`);
       })
-      .catch(() => addNotice(`${what} was not saved. ${NET}`));
+      .catch((e: unknown) => addNotice(`${what} was not saved. ${failureText(e)}`));
   }
 
   function reorderTop(newVisible: string[]) {
@@ -711,7 +725,7 @@ export function TaskList({
           ),
         );
       })
-      .catch(() => update(k, { ...before, err: `Not saved, and put back as it was. ${NET}` }));
+      .catch((e: unknown) => update(k, { ...before, err: `Not saved, and put back as it was. ${failureText(e)}` }));
   }
 
   function indent(k: string) {
@@ -778,7 +792,7 @@ export function TaskList({
   async function removeItem(k: string): Promise<string | null> {
     const it = get(k);
     if (!it) return null;
-    const res = await enqueue(k, (id) => call(() => api.remove(id))).catch(() => ({ ok: false as const, error: NET }));
+    const res = await enqueue(k, (id) => call(() => api.remove(id))).catch((e: unknown) => ({ ok: false as const, error: failureText(e) }));
     if (!res.ok) return res.error;
     setPanelK(null);
     setItems((prev) => prev.filter((i) => i.k !== k && i.parentId !== it.id));
@@ -981,17 +995,29 @@ export function TaskList({
           {notices.map((n) => (
             <div key={n.id} role="alert" className="mx-4 mt-3 flex flex-wrap items-center gap-x-2 rounded-lg border border-red-200 bg-red-50 pl-3 text-sm text-red-800">
               <span className="min-w-0 flex-1 py-2">{n.text}</span>
-              {n.retry && (
+              {/* Trying again against a build that no longer exists just fails
+                  again; the only thing that helps is a reload. */}
+              {n.text.includes(STALE) ? (
                 <button
                   type="button"
-                  onClick={() => {
-                    setNotices((l) => l.filter((x) => x.id !== n.id));
-                    n.retry?.();
-                  }}
+                  onClick={() => window.location.reload()}
                   className="inline-flex h-11 items-center rounded-lg px-3 font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600"
                 >
-                  Try again
+                  Reload
                 </button>
+              ) : (
+                n.retry && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNotices((l) => l.filter((x) => x.id !== n.id));
+                      n.retry?.();
+                    }}
+                    className="inline-flex h-11 items-center rounded-lg px-3 font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600"
+                  >
+                    Try again
+                  </button>
+                )
               )}
               <button
                 type="button"
