@@ -6,7 +6,8 @@ import { Card } from '@/components/ui/Card';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { MobileActionBar } from '@/components/MobilePrimaryAction';
 import { cn } from '@/lib/cn';
-import { luxDateInputValue, luxWallClockToInstant } from '@/lib/date';
+import { luxDateInputValue, luxTimePart, luxWallClockToInstant } from '@/lib/date';
+import { dayLabel, monthOfDay } from '@/lib/task-calendar';
 import {
   byManualOrder,
   isOverdueTask,
@@ -16,6 +17,7 @@ import {
 } from '@/lib/task-views';
 import type { GroupOption, ListTask, Res, TaskApi, UpdatePatch, UserOption } from './list-data';
 import { toItem, type Item, type Ops } from './list-model';
+import { TaskCalendar, movedDue, type Sel } from './TaskCalendar';
 import { TaskListRow } from './TaskListRow';
 import { TaskPanel } from './TaskPanel';
 
@@ -44,11 +46,32 @@ type Props = {
   nowIso: string;
   initialView: string;
   startDrafting: boolean;
+  /** `?cal=1`: open on the calendar. */
+  initialCalendar: boolean;
+  /** `?m=YYYY-MM`, already checked. */
+  initialMonth: string | null;
+  /** `?day=YYYY-MM-DD`, already checked. */
+  initialDay: string | null;
+  /** `?undated=1`. */
+  initialUndated: boolean;
 };
 
 const sameJson = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
 
-export function TaskList({ api, tasks, doneTotal, groups: groupsIn, users, nowIso, initialView, startDrafting }: Props) {
+export function TaskList({
+  api,
+  tasks,
+  doneTotal,
+  groups: groupsIn,
+  users,
+  nowIso,
+  initialView,
+  startDrafting,
+  initialCalendar,
+  initialMonth,
+  initialDay,
+  initialUndated,
+}: Props) {
   // ── State ──────────────────────────────────────────────────────────────────
   const [items, setItemsState] = useState<Item[]>(() => tasks.map(toItem));
   const itemsRef = useRef(items);
@@ -71,6 +94,21 @@ export function TaskList({ api, tasks, doneTotal, groups: groupsIn, users, nowIs
   const [drafting, setDrafting] = useState(false);
   const [indentDraft, setIndentDraft] = useState(false);
   const [draftText, setDraftText] = useState('');
+  const [calendar, setCalendarState] = useState(initialCalendar);
+  const [month, setMonthState] = useState(
+    () => initialMonth ?? (initialDay ? monthOfDay(initialDay) : luxDateInputValue(new Date(nowIso)).slice(0, 7)),
+  );
+  const [sel, setSelState] = useState<Sel>(() =>
+    initialUndated
+      ? { kind: 'undated' }
+      : initialDay
+        ? { kind: 'day', key: initialDay }
+        : initialCalendar && !initialMonth
+          ? { kind: 'day', key: luxDateInputValue(new Date(nowIso)) }
+          : null,
+  );
+  const [focusAdd, setFocusAdd] = useState(0);
+  const [moved, setMoved] = useState<{ text: string; undo: () => void } | null>(null);
 
   const draftRef = useRef('');
   const draftEl = useRef<HTMLInputElement>(null);
@@ -175,15 +213,21 @@ export function TaskList({ api, tasks, doneTotal, groups: groupsIn, users, nowIs
   const groupId = view.startsWith('g:') ? view.slice(2) : null;
   const manual = view === 'all' || groupId !== null;
 
-  const layout = useMemo(() => {
-    const shown = items.filter((i) => !i.done || i.lingering);
-    const inView = (i: Item) => {
+  // The filter in force. The calendar uses it as the list does, so the two
+  // always show the same tasks.
+  const inView = useCallback(
+    (i: Item) => {
       const live = { ...i, done: false };
       if (view === 'today') return isTodayTask(live, now);
       if (view === 'scheduled') return isScheduledTask(live, now);
       if (groupId) return i.groupId === groupId;
       return true;
-    };
+    },
+    [view, groupId, now],
+  );
+
+  const layout = useMemo(() => {
+    const shown = items.filter((i) => !i.done || i.lingering);
     const visible = shown.filter(inView);
     if (!manual) {
       const flat = [...visible].sort((a, b) => {
@@ -211,7 +255,7 @@ export function TaskList({ api, tasks, doneTotal, groups: groupsIn, users, nowIs
       for (const c of (kids.get(t.id) ?? []).sort(byManualOrder)) rows.push({ item: c, depth: 1 });
     }
     return { rows };
-  }, [items, view, groupId, manual, now]);
+  }, [items, inView, manual]);
 
   const layoutRef = useRef(layout);
   layoutRef.current = layout;
@@ -233,10 +277,53 @@ export function TaskList({ api, tasks, doneTotal, groups: groupsIn, users, nowIs
   const loadedDone = useRef(tasks.filter((t) => t.done).length).current;
   const completedCount = completed.length + Math.max(0, doneTotal - loadedDone);
 
+  // The address always says where the page is, so a reload or a shared link
+  // lands on the same filter, layout, month and day.
+  function writeUrl(v: string, cal: boolean, m: string, s: Sel) {
+    const q = new URLSearchParams();
+    if (v.startsWith('g:')) q.set('group', v.slice(2));
+    else if (v !== 'all') q.set('view', v);
+    if (cal) {
+      q.set('cal', '1');
+      if (m !== luxDateInputValue(nowRef.current).slice(0, 7)) q.set('m', m);
+      if (s?.kind === 'day') q.set('day', s.key);
+      if (s?.kind === 'undated') q.set('undated', '1');
+    }
+    const str = q.toString();
+    window.history.replaceState(null, '', `${window.location.pathname}${str ? `?${str}` : ''}`);
+  }
+
   function setView(v: string) {
     setViewState(v);
-    const q = v === 'all' ? '' : v.startsWith('g:') ? `?group=${v.slice(2)}` : `?view=${v}`;
-    window.history.replaceState(null, '', `${window.location.pathname}${q}`);
+    writeUrl(v, calendar, month, sel);
+  }
+
+  function setCalendar(on: boolean) {
+    setCalendarState(on);
+    setMoved(null);
+    writeUrl(view, on, month, sel);
+  }
+
+  function setMonth(m: string) {
+    setMonthState(m);
+    // Leave an open day behind when the month changes under it.
+    const next = sel?.kind === 'day' && monthOfDay(sel.key) !== m ? null : sel;
+    setSelState(next);
+    writeUrl(view, calendar, m, next);
+  }
+
+  function setSel(next: Sel) {
+    setSelState(next);
+    setMoved(null);
+    writeUrl(view, calendar, month, next);
+  }
+
+  function goToday() {
+    const key = luxDateInputValue(nowRef.current);
+    const m = key.slice(0, 7);
+    setMonthState(m);
+    setSelState({ kind: 'day', key });
+    writeUrl(view, calendar, m, { kind: 'day', key });
   }
 
   // ── Completing ────────────────────────────────────────────────────────────
@@ -351,7 +438,7 @@ export function TaskList({ api, tasks, doneTotal, groups: groupsIn, users, nowIs
   }
 
   // ── Adding ────────────────────────────────────────────────────────────────
-  function addTask(text: string, parentK: string | null) {
+  function addTask(text: string, parentK: string | null, dueOverride?: string | null) {
     const parent = parentK ? get(parentK) : undefined;
     const cur = viewRef.current;
     const k = `tmp-${++tmpSeq.current}`;
@@ -360,7 +447,9 @@ export function TaskList({ api, tasks, doneTotal, groups: groupsIn, users, nowIs
     const gid = parent ? parent.groupId : cur.startsWith('g:') ? cur.slice(2) : null;
     const dueDate = parent
       ? null
-      : cur === 'today'
+      : dueOverride !== undefined
+        ? dueOverride
+        : cur === 'today'
         ? luxDateInputValue(nowRef.current)
         : cur === 'scheduled'
           ? luxTomorrowValue(nowRef.current)
@@ -368,7 +457,7 @@ export function TaskList({ api, tasks, doneTotal, groups: groupsIn, users, nowIs
     const dueAt = dueDate ? luxWallClockToInstant(dueDate)?.toISOString() ?? null : null;
 
     const item: Item = {
-      id: k, k, title: text, notes: null, dueAt, allDay: !!dueAt, done: false, doneAt: null,
+      id: k, k, title: text, notes: null, dueAt, dueEndAt: null, allDay: !!dueAt, done: false, doneAt: null,
       priority: 0, pinned: false, sortOrder, createdAt: new Date().toISOString(),
       parentId: parent ? parent.id : null, groupId: gid, assigneeId: null, assigneeName: null,
       person: null, files: 0, comments: 0, err: null, lingering: false,
@@ -399,7 +488,7 @@ export function TaskList({ api, tasks, doneTotal, groups: groupsIn, users, nowIs
         creating.current.delete(k);
         setItems((prev) => prev.filter((i) => i.k !== k));
         const why = e instanceof Error ? e.message : NET;
-        addNotice(`“${text}” was not added. ${why}`, () => addTask(text, parent && get(parent.k) ? parent.k : null));
+        addNotice(`“${text}” was not added. ${why}`, () => addTask(text, parent && get(parent.k) ? parent.k : null, dueOverride));
       },
     );
   }
@@ -420,8 +509,41 @@ export function TaskList({ api, tasks, doneTotal, groups: groupsIn, users, nowIs
   }
 
   function openDraft() {
+    if (calendar) {
+      // The calendar's add field lives in the open day, so open one.
+      if (!sel) goToday();
+      window.requestAnimationFrame(() => setFocusAdd((n) => n + 1));
+      return;
+    }
     draftEl.current?.focus();
     draftEl.current?.scrollIntoView({ block: 'center' });
+  }
+
+  // ── Dating a task from the calendar ───────────────────────────────────────
+  function moveToDay(k: string, dayKey: string) {
+    const it = get(k);
+    if (!it || it.done) return;
+    const due = movedDue(it, dayKey);
+    if (!due) return;
+    if (dayKey < luxDateInputValue(nowRef.current)) {
+      say('That day has already passed. Open the task to give it an earlier date.');
+      return;
+    }
+    if (luxDateInputValue(new Date(it.dueAt ?? 0)) === dayKey) return;
+    const was = { dueAt: it.dueAt, allDay: it.allDay };
+    const wasDate = it.dueAt ? luxDateInputValue(new Date(it.dueAt)) : null;
+    const wasTime = it.dueAt && !it.allDay ? luxTimePart(new Date(it.dueAt)) : null;
+    patch(k, { dueAt: due.dueAt, allDay: !due.dueTime }, { dueDate: dayKey, dueTime: due.dueTime });
+    const text = `“${it.title}” is now on ${dayLabel(dayKey)}.`;
+    say(text);
+    setMoved({
+      text,
+      undo: () => {
+        patch(k, { dueAt: was.dueAt, allDay: was.allDay }, { dueDate: wasDate, dueTime: wasTime });
+        setMoved(null);
+        say(`“${it.title}” is back on its old day.`);
+      },
+    });
   }
 
   function onDraftKey(e: React.KeyboardEvent<HTMLInputElement>) {
@@ -768,6 +890,84 @@ export function TaskList({ api, tasks, doneTotal, groups: groupsIn, users, nowIs
         )}
       </nav>
 
+      <div role="group" aria-label="Layout" className="mb-5 inline-flex rounded-xl border border-neutral-300 bg-white p-0.5">
+        {[
+          [false, 'List'],
+          [true, 'Calendar'],
+        ].map(([on, label]) => (
+          <button
+            key={String(label)}
+            type="button"
+            aria-pressed={calendar === on}
+            onClick={() => setCalendar(on as boolean)}
+            className={cn(
+              'inline-flex min-h-11 min-w-[6.5rem] items-center justify-center rounded-[0.65rem] px-4 text-[15px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1',
+              calendar === on ? 'bg-brand-700 text-white' : 'text-neutral-800 active:bg-neutral-100',
+            )}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {calendar && (
+        <>
+          {moved && (
+            <div role="status" className="mb-3 flex flex-wrap items-center gap-x-2 rounded-lg border border-neutral-200 bg-neutral-50 pl-3 text-sm text-neutral-900">
+              <span className="min-w-0 flex-1 py-2">{moved.text}</span>
+              <button
+                type="button"
+                onClick={moved.undo}
+                className="inline-flex h-11 items-center rounded-lg px-3 font-semibold text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+              >
+                Undo
+              </button>
+              <button
+                type="button"
+                onClick={() => setMoved(null)}
+                className="inline-flex h-11 items-center rounded-lg px-3 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
+          <div aria-live="assertive">
+            {notices.map((n) => (
+              <div key={n.id} role="alert" className="mb-3 flex flex-wrap items-center gap-x-2 rounded-lg border border-red-200 bg-red-50 pl-3 text-sm text-red-800">
+                <span className="min-w-0 flex-1 py-2">{n.text}</span>
+                <button
+                  type="button"
+                  onClick={() => setNotices((l) => l.filter((x) => x.id !== n.id))}
+                  className="inline-flex h-11 items-center rounded-lg px-3 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600"
+                >
+                  Dismiss
+                </button>
+              </div>
+            ))}
+          </div>
+          <TaskCalendar
+            items={items.filter(inView)}
+            undated={items.filter((i) => (!i.done || i.lingering) && !i.dueAt && (!groupId || i.groupId === groupId))}
+            now={now}
+            ops={ops}
+            month={month}
+            sel={sel}
+            onMonth={setMonth}
+            onSel={setSel}
+            onToday={goToday}
+            onAdd={(t, due) => addTask(t, null, due)}
+            onMoveTo={moveToDay}
+            rowExtras={(item) => ({
+              groupName: !groupId && item.groupId ? groupsById.get(item.groupId) ?? null : null,
+              stepOf: item.parentId ? byId(item.parentId)?.title ?? null : null,
+            })}
+            focusAdd={focusAdd}
+            filterName={viewTitle}
+          />
+        </>
+      )}
+
+      {!calendar && (
       <Card className="overflow-hidden">
         <div className="flex items-baseline justify-between gap-3 px-4 pt-4">
           <h2 className="font-display text-lg font-semibold text-neutral-900">{viewTitle}</h2>
@@ -870,8 +1070,9 @@ export function TaskList({ api, tasks, doneTotal, groups: groupsIn, users, nowIs
           </p>
         )}
       </Card>
+      )}
 
-      {completed.length > 0 && (
+      {!calendar && completed.length > 0 && (
         <details className="group mt-6">
           <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg px-3 text-sm font-medium text-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 [&::-webkit-details-marker]:hidden">
             <span aria-hidden="true" className="text-neutral-600 group-open:hidden">▸</span>
@@ -898,7 +1099,7 @@ export function TaskList({ api, tasks, doneTotal, groups: groupsIn, users, nowIs
             </ul>
             {completedCount > completed.length && (
               <p className="border-t border-neutral-100 px-4 py-3 text-xs text-neutral-600">
-                The {completed.length} most recent are shown, of {completedCount} completed.
+                {completed.length} shown, of {completedCount} completed.
               </p>
             )}
           </Card>
@@ -917,7 +1118,7 @@ export function TaskList({ api, tasks, doneTotal, groups: groupsIn, users, nowIs
           ops={ops}
           groups={groups}
           users={users}
-          manual={manual && !panelItem.done}
+          manual={manual && !calendar && !panelItem.done}
           realId={resolveId}
           onPerson={(k, person) => update(k, { person })}
           onDelete={removeItem}
@@ -927,7 +1128,7 @@ export function TaskList({ api, tasks, doneTotal, groups: groupsIn, users, nowIs
 
       {/* Mobile: the one primary action, in the thumb zone. It steps aside
           while the keyboard is up for the add row. */}
-      {!drafting && (
+      {(calendar || !drafting) && (
         <MobileActionBar>
           <Button size="lg" className="w-full" onClick={openDraft}>
             New task

@@ -12,6 +12,8 @@ export type ListTask = {
   title: string;
   notes: string | null;
   dueAt: string | null;
+  /** The end of a task that spans days or hours; null for most. */
+  dueEndAt: string | null;
   allDay: boolean;
   done: boolean;
   doneAt: string | null;
@@ -33,6 +35,7 @@ export const LIST_SELECT = {
   title: true,
   notes: true,
   dueAt: true,
+  dueEndAt: true,
   allDay: true,
   done: true,
   doneAt: true,
@@ -56,6 +59,7 @@ export function toListTask(r: ListRow): ListTask {
     title: r.title,
     notes: r.notes,
     dueAt: r.dueAt ? r.dueAt.toISOString() : null,
+    dueEndAt: r.dueEndAt ? r.dueEndAt.toISOString() : null,
     allDay: r.allDay,
     done: r.done,
     doneAt: r.doneAt ? r.doneAt.toISOString() : null,
