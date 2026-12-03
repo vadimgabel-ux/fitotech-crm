@@ -292,15 +292,17 @@ export default async function ContactDetailPage({ params }: { params: Promise<{ 
               </>
             ) : (
               <>
-                <p className="text-sm text-neutral-700 max-w-prose">
-                  A photo of the paper card was taken, stored as{' '}
-                  <span className="font-medium break-all">{contact.photo}</span>.
-                </p>
-                <p className="mt-1 text-sm text-amber-800 max-w-prose">
+                {/* Seven of the nine card photos were already gone from the old
+                    hub before anything was moved: its database named the file
+                    and its disk did not have it. There is nothing to retry and
+                    nothing to fix, so this states the fact quietly instead of
+                    raising an alarm the reader cannot act on. */}
+                <p className="text-sm text-neutral-600 max-w-prose">
                   {photoState === 'unconfigured'
-                    ? 'File storage is not set up on this server, so the image cannot be shown.'
-                    : `The image itself is missing from the server — nothing called ${contact.photo} is in the upload directory. The details above were read off it when the card was scanned.`}
+                    ? 'A photo of the paper card was taken, but file storage is not set up on this server, so it cannot be shown.'
+                    : 'The photo of this card did not survive the old hub — its details were read off the card when it was scanned, and they are above.'}
                 </p>
+                <p className="mt-1 text-xs text-neutral-400 break-all">{contact.photo}</p>
               </>
             )}
           </CardBody>
